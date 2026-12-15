@@ -18,13 +18,12 @@ import {
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { sanitizeErrorMessage } from '@/lib/errors'
 import { headers } from 'next/headers'
-import { loginRetryAfter, recordLoginFailure, recordLoginSuccess } from '@/lib/auth/login-throttle'
+import { clientAddress, loginRetryAfter, recordLoginFailure, recordLoginSuccess } from '@/lib/auth/login-throttle'
 
-/** Who is trying to log in, for the attempt limit. Behind a proxy this is the forwarded address. */
+/** Who is trying to log in, for the attempt limit */
 async function loginClient(): Promise<string> {
   try {
-    const h = await headers()
-    return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim() || 'local'
+    return clientAddress(await headers())
   } catch {
     // Outside a request (tests, scripts)
     return 'local'

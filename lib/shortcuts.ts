@@ -42,7 +42,7 @@ export const SHORTCUTS: ShortcutDef[] = [
 ]
 
 /** Keys that always work the same way and can't be changed. */
-export const FIXED_SHORTCUTS = [
+const FIXED_SHORTCUTS = [
   { section: 'Global', label: 'Close modal or palette, or go back from a deal', keys: ['Esc'] },
   { section: 'Deals list', label: 'Focus next deal', keys: ['Tab'] },
   { section: 'Deals list', label: 'Open focused deal', keys: ['↵'] },

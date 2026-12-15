@@ -20,7 +20,7 @@ function bearer(req: Request): string | null {
 }
 
 /** MCP_STATIC_TOKEN shorter than this is ignored: it would be guessable */
-export const MIN_STATIC_TOKEN_LENGTH = 32
+const MIN_STATIC_TOKEN_LENGTH = 32
 
 let warnedShortStaticToken = false
 

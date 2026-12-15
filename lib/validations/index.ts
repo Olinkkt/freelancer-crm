@@ -121,59 +121,6 @@ export const BackupPayloadSchema = z
     }
   )
 
-// API Input schemas
-const DealInputBaseSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required').max(100, 'Title cannot exceed 100 characters'),
-  value: z
-    .union([z.string(), z.number()])
-    .refine(
-      (val) => {
-        if (typeof val === 'number') return val >= 0
-        const trimmed = val.trim()
-        if (/-\s*\d+/.test(trimmed)) return false
-        const numeric = parseFloat(trimmed.replace(/[^0-9.-]/g, ''))
-        return isNaN(numeric) || numeric >= 0
-      },
-      { message: 'Deal value cannot be negative' }
-    )
-    .transform((val) => (typeof val === 'number' ? String(val) : val))
-    .optional(),
-  rawAmount: z.number().min(0, 'Amount cannot be negative').optional(),
-  stage: z.enum(DEAL_STAGES),
-  next: z.string().optional(),
-  nextDueDate: z.string().nullable().optional(),
-  waiting: z.boolean().optional(),
-  color: z.string().optional(),
-  /** The client (person) this deal belongs to; or pass contactName to match/create one */
-  contactId: z.string().nullable().optional(),
-  contactName: z.string().trim().max(100, 'Client name cannot exceed 100 characters').nullable().optional(),
-  contactEmail: z.string().email().nullable().or(z.literal('')).optional(),
-  notes: z.string().nullable().optional(),
-  startDate: z.string().nullable().optional(),
-  endDate: z.string().nullable().optional(),
-  deliverables: ChecklistSchema.optional(),
-  invoices: z.array(InvoiceSchema).max(50).optional(),
-})
-
-export const DealCreateInputSchema = DealInputBaseSchema.refine(
-  (d) => !!(d.contactId || d.contactName?.trim() || d.contactEmail?.trim()),
-  { message: 'Client is required', path: ['contactName'] }
-)
-
-export const DealUpdateInputSchema = DealInputBaseSchema.partial().extend({
-  id: z.string().min(1, 'Deal ID is required'),
-})
-
-export const ContactCreateInputSchema = z.object({
-  name: z.string().trim().min(1, 'Client name is required').max(100, 'Name cannot exceed 100 characters'),
-  email: z.string().email().or(z.literal('')).optional(),
-  phone: z.string().max(50).nullable().optional(),
-  notes: z.string().max(5000).nullable().optional(),
-  deals: z.number().optional(),
-  lastTouch: z.string().optional(),
-  color: z.string().optional(),
-})
-
 // -------------------------------------------------------------
 // Server action inputs
 // -------------------------------------------------------------

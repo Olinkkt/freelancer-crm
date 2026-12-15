@@ -4,7 +4,7 @@
  * without code changes.
  */
 
-export const MCP_PATH = '/api/mcp'
+const MCP_PATH = '/api/mcp'
 
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 // 1 hour
 export const REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60 // 30 days
@@ -19,7 +19,7 @@ export const SUPPORTED_SCOPES = [...OAUTH_SCOPES, 'offline_access'] as const
  * Source: claude.com/docs/connectors/building/authentication. The claude.com
  * variant is listed so a future move of the callback does not break connectors.
  */
-export const CLAUDE_REDIRECT_URIS = [
+const CLAUDE_REDIRECT_URIS = [
   'https://claude.ai/api/mcp/auth_callback',
   'https://claude.com/api/mcp/auth_callback',
 ]
@@ -64,7 +64,7 @@ export const resourceMetadataUrl = (req?: Request) => `${publicOrigin(req)}/.wel
  * OAUTH_REDIRECT_URIS (comma-separated, exact URLs) replaces the list, for
  * self-hosters who connect other MCP clients.
  */
-export function allowedRedirectUris(): string[] {
+function allowedRedirectUris(): string[] {
   const raw = process.env.OAUTH_REDIRECT_URIS?.trim()
   if (!raw) return CLAUDE_REDIRECT_URIS
   return raw
@@ -74,7 +74,7 @@ export function allowedRedirectUris(): string[] {
 }
 
 /** Loopback callbacks on any port (Claude Code, MCP Inspector). Off unless OAUTH_ALLOW_LOOPBACK=true. */
-export const loopbackAllowed = () => process.env.OAUTH_ALLOW_LOOPBACK === 'true'
+const loopbackAllowed = () => process.env.OAUTH_ALLOW_LOOPBACK === 'true'
 
 function isLoopbackRedirect(uri: string): boolean {
   try {

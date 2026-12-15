@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildProjects } from '@/components/home/projects-overview'
+import { buildProjects } from '@/lib/home/projects'
 import type { Deal } from '@/lib/crm-types'
 
 describe('Projects overview', () => {

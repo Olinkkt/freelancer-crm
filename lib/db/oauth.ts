@@ -11,7 +11,7 @@ import {
 
 /** Prefixes make the credentials recognisable (and greppable by secret scanners) */
 export const ACCESS_TOKEN_PREFIX = 'fcrmo_'
-export const REFRESH_TOKEN_PREFIX = 'fcrmr_'
+const REFRESH_TOKEN_PREFIX = 'fcrmr_'
 const CODE_PREFIX = 'fcrmc_'
 const CLIENT_PREFIX = 'mcp-client-'
 
@@ -73,7 +73,7 @@ export function normalizeScope(raw: string | null | undefined): string {
   return requested.includes('write') ? 'read write' : 'read'
 }
 
-export const scopesOf = (scope: string): ApiScope[] => (scope.split(' ').includes('write') ? ['read', 'write'] : ['read'])
+const scopesOf = (scope: string): ApiScope[] => (scope.split(' ').includes('write') ? ['read', 'write'] : ['read'])
 
 /** RFC 7636: code_challenge = BASE64URL(SHA256(code_verifier)) */
 export function pkceChallenge(verifier: string): string {

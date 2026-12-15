@@ -1,13 +1,6 @@
 import { consumeRateLimit } from '@/lib/api/rate-limit'
+import { clientAddress } from '@/lib/auth/login-throttle'
 import { OAuthError } from '@/lib/db/oauth'
-
-/**
- * The client address for rate limiting. Behind a proxy this is the forwarded
- * address, which a client can fake, so every limit also has a global cap.
- */
-export function clientIp(req: Request): string {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip')?.trim() || 'local'
-}
 
 /**
  * Discovery, registration and token endpoints carry no cookies, so any origin
@@ -52,7 +45,7 @@ export function oauthErrorResponse(err: unknown): Response {
  */
 export function oauthRateLimit(req: Request, endpoint: string, perClient: number, global: number): Response | null {
   const retry =
-    consumeRateLimit(`oauth:${endpoint}:ip:${clientIp(req)}`, perClient) ||
+    consumeRateLimit(`oauth:${endpoint}:ip:${clientAddress(req.headers)}`, perClient) ||
     consumeRateLimit(`oauth:${endpoint}:all`, global)
   if (retry === 0) return null
   return oauthJson(

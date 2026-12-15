@@ -5,10 +5,7 @@ import { FolderKanban } from 'lucide-react'
 import { ACTIVE_PROJECT_STAGES, Deal } from '@/lib/crm-types'
 import { daysUntil, formatDue } from '@/lib/due-date'
 
-import { buildProjects, type ProjectFlag, type ProjectRow } from '@/lib/home/projects'
-
-export { buildProjects }
-export type { ProjectFlag, ProjectRow }
+import type { ProjectRow } from '@/lib/home/projects'
 
 interface ProjectsOverviewProps {
   rows: ProjectRow[]

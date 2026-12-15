@@ -48,7 +48,7 @@ export function defineOperation<I extends z.ZodObject, O extends z.ZodType>(op: 
   return op
 }
 
-export const DryRunField = z
+const DryRunField = z
   .boolean()
   .optional()
   .describe('Validate and return the would-be result without saving anything. Use it to preview risky changes.')

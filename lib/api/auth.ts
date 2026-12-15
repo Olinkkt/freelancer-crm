@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { hasOperatorSession } from '@/lib/auth/session'
+import { checkIsAuthenticated } from '@/lib/auth/session'
 import { TOKEN_PREFIX, verifyApiToken, type ApiScope } from '@/lib/db/api-tokens'
 import { ACCESS_TOKEN_PREFIX, verifyOAuthAccessToken } from '@/lib/db/oauth'
 import { mcpResource } from '@/lib/oauth/config'
@@ -95,7 +95,7 @@ export async function authenticateApi(req: Request, opts: { surface?: 'rest' | '
     return { kind: 'token', tokenId: token.id, tokenName: token.name, scopes: token.scopes }
   }
 
-  if (await hasOperatorSession(req)) {
+  if (await checkIsAuthenticated(req)) {
     return { kind: 'operator', scopes: ['read', 'write'] }
   }
 

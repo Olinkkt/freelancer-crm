@@ -19,7 +19,8 @@ curl -H "Authorization: Bearer $TOKEN" $CRM/today
 
 - A read token gets `403 insufficient_scope` on any write.
 - Revoking a token in Settings stops it at once.
-- The passcode and `AUTH_SECRET` are **not** accepted on `/api/v1`. The older `/api/deals`, `/api/contacts` and `/api/follow-ups` routes are unchanged.
+- The passcode and `AUTH_SECRET` are never accepted as API credentials, anywhere.
+- Backups: `GET /api/backup` with a read token downloads the whole workspace as JSON; `POST /api/backup` with a write token restores one.
 - In the browser, the operator session cookie also works (that's how the docs "Try it" button works when you're logged in).
 
 ## Conventions

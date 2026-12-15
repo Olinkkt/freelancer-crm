@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { checkIsAuthenticated } from '@/lib/auth/session'
+import { authenticateApi, requireScope } from '@/lib/api/auth'
+import { errorResponse } from '@/lib/api/rest'
 import * as repo from '@/lib/db/repository'
 import { BackupPayloadSchema } from '@/lib/validations'
 import { sanitizeErrorMessage } from '@/lib/errors'
@@ -7,66 +8,48 @@ import { sanitizeErrorMessage } from '@/lib/errors'
 export const dynamic = 'force-dynamic'
 
 /**
- * GET /api/backup
- * Downloads a complete portable JSON snapshot of the entire workspace.
+ * GET /api/backup: the whole workspace as one JSON file.
+ * The browser session, or an API token with the read scope (for scripted backups).
  */
 export async function GET(req: Request) {
-  const isAuthed = await checkIsAuthenticated(req)
-  if (!isAuthed) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    await authenticateApi(req)
+  } catch (err) {
+    return errorResponse(err)
   }
 
   const workspace = await repo.getWorkspaceData()
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-  const filename = `freelancer-crm-backup-${timestamp}.json`
-
-  const payload = {
-    version: '1.0',
-    exportedAt: new Date().toISOString(),
-    ...workspace,
-  }
+  const payload = { version: '1.0', exportedAt: new Date().toISOString(), ...workspace }
 
   return new NextResponse(JSON.stringify(payload, null, 2), {
-    status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Content-Disposition': `attachment; filename="${filename}"`,
-      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      'Content-Disposition': `attachment; filename="freelancer-crm-backup-${timestamp}.json"`,
+      'Cache-Control': 'no-store',
     },
   })
 }
 
-/**
- * POST /api/backup
- * Restores or imports a JSON snapshot into the workspace.
- */
+/** POST /api/backup: restores a snapshot. The browser session, or an API token with the write scope. */
 export async function POST(req: Request) {
-  const isAuthed = await checkIsAuthenticated(req)
-  if (!isAuthed) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  try {
+    requireScope(await authenticateApi(req), 'write')
+  } catch (err) {
+    return errorResponse(err)
   }
 
   try {
-    const rawBody = await req.json()
-    const parsed = BackupPayloadSchema.safeParse(rawBody)
+    const parsed = BackupPayloadSchema.safeParse(await req.json())
     if (!parsed.success) {
       return NextResponse.json(
         { error: 'Invalid backup payload structure', details: parsed.error.format() },
         { status: 400 }
       )
     }
-
-    const result = await repo.restoreWorkspaceData(parsed.data as any)
-    return NextResponse.json({
-      success: true,
-      restored: result,
-      message: 'Workspace restored successfully',
-    })
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: sanitizeErrorMessage(err, 'Failed to restore workspace backup') },
-      { status: 500 }
-    )
+    const restored = await repo.restoreWorkspaceData(parsed.data as Parameters<typeof repo.restoreWorkspaceData>[0])
+    return NextResponse.json({ success: true, restored, message: 'Workspace restored successfully' })
+  } catch (err) {
+    return NextResponse.json({ error: sanitizeErrorMessage(err, 'Failed to restore workspace backup') }, { status: 500 })
   }
 }
-

@@ -5,9 +5,10 @@ import {
   isAuthRequired,
   createSessionToken,
   verifySessionToken,
-  verifyPassword,
+  matchesAuthSecret,
   checkIsAuthenticated,
   hashPasscode,
+  isLegacyPasscodeHash,
   verifyPasscode,
 } from '@/lib/auth/session'
 
@@ -15,7 +16,8 @@ describe('Auth & Session Security', () => {
   const originalSecret = process.env.AUTH_SECRET
 
   afterEach(() => {
-    process.env.AUTH_SECRET = originalSecret
+    if (originalSecret === undefined) delete process.env.AUTH_SECRET
+    else process.env.AUTH_SECRET = originalSecret
   })
 
   describe('isAuthRequired()', () => {
@@ -37,11 +39,10 @@ describe('Auth & Session Security', () => {
   })
 
   describe('createSessionToken() & verifySessionToken()', () => {
-    it('returns "unprotected" when auth is not required', () => {
+    it('refuses to sign or verify without a secret', () => {
       delete process.env.AUTH_SECRET
-      const token = createSessionToken()
-      assert.equal(token, 'unprotected')
-      assert.equal(verifySessionToken(token), true)
+      assert.throws(() => createSessionToken())
+      assert.equal(verifySessionToken('operator:1:abc'), false)
     })
 
     it('creates and verifies a valid HMAC-SHA256 session token', () => {
@@ -94,18 +95,19 @@ describe('Auth & Session Security', () => {
     })
   })
 
-  describe('verifyPassword()', () => {
-    it('returns true when AUTH_SECRET is not configured', () => {
+  describe('matchesAuthSecret()', () => {
+    it('is false when AUTH_SECRET is not configured', () => {
       delete process.env.AUTH_SECRET
-      assert.equal(verifyPassword('any-password'), true)
+      assert.equal(matchesAuthSecret('any-password'), false)
+      assert.equal(matchesAuthSecret(''), false)
     })
 
-    it('validates correct password and rejects incorrect passwords', () => {
+    it('accepts only the exact secret', () => {
       process.env.AUTH_SECRET = 'secret-pass-2026'
-      assert.equal(verifyPassword('secret-pass-2026'), true)
-      assert.equal(verifyPassword('wrong-pass'), false)
-      assert.equal(verifyPassword('secret-pass-202'), false)
-      assert.equal(verifyPassword(''), false)
+      assert.equal(matchesAuthSecret('secret-pass-2026'), true)
+      assert.equal(matchesAuthSecret('wrong-pass'), false)
+      assert.equal(matchesAuthSecret('secret-pass-202'), false)
+      assert.equal(matchesAuthSecret(''), false)
     })
   })
 
@@ -115,7 +117,6 @@ describe('Auth & Session Security', () => {
       const hash2 = hashPasscode('my-passcode-2026')
 
       assert.ok(hash1.startsWith('scrypt:'))
-      assert.ok(hash2.startsWith('scrypt:'))
       // Two hashes of same passcode must differ due to unique salts
       assert.notEqual(hash1, hash2)
 
@@ -123,12 +124,19 @@ describe('Auth & Session Security', () => {
       assert.equal(verifyPasscode('my-passcode-2026', hash2), true)
       assert.equal(verifyPasscode('wrong-passcode', hash1), false)
       assert.equal(verifyPasscode('', hash1), false)
+      assert.equal(isLegacyPasscodeHash(hash1), false)
     })
 
-    it('supports backward compatibility with legacy unsalted SHA-256 hashes', () => {
+    it('still verifies legacy unsalted SHA-256 hashes, and recognises them', () => {
       const legacySha256 = crypto.createHash('sha256').update('legacy-pass').digest('hex')
       assert.equal(verifyPasscode('legacy-pass', legacySha256), true)
       assert.equal(verifyPasscode('wrong', legacySha256), false)
+      assert.equal(isLegacyPasscodeHash(legacySha256), true)
+    })
+
+    it('rejects stored values that are neither format', () => {
+      assert.equal(verifyPasscode('plain', 'plain'), false)
+      assert.equal(verifyPasscode('x', null), false)
     })
   })
 
@@ -137,57 +145,33 @@ describe('Auth & Session Security', () => {
       process.env.AUTH_SECRET = 'operator-master-key'
     })
 
-    it('authenticates with Bearer token containing valid session token', async () => {
+    it('accepts the session cookie, also URL-encoded as the browser sends it', async () => {
       const token = createSessionToken()
-      const req = new Request('http://localhost:3000/api/deals', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      })
-      assert.equal(await checkIsAuthenticated(req), true)
+      for (const value of [token, encodeURIComponent(token)]) {
+        const req = new Request('http://localhost:3000/api/backup', {
+          headers: { Cookie: `other_cookie=123; crm_operator_session=${value}; visited=true` },
+        })
+        assert.equal(await checkIsAuthenticated(req), true)
+      }
     })
 
-    it('authenticates with Bearer token containing master passcode', async () => {
-      const req = new Request('http://localhost:3000/api/deals', {
-        headers: {
-          Authorization: `Bearer operator-master-key`,
-        },
-      })
-      assert.equal(await checkIsAuthenticated(req), true)
-    })
-
-    it('authenticates with x-api-key header', async () => {
-      const req = new Request('http://localhost:3000/api/deals', {
-        headers: {
-          'x-api-key': 'operator-master-key',
-        },
-      })
-      assert.equal(await checkIsAuthenticated(req), true)
-    })
-
-    it('authenticates with Cookie header', async () => {
+    it('never accepts the passcode, AUTH_SECRET or a session token as a header', async () => {
       const token = createSessionToken()
-      const req = new Request('http://localhost:3000/api/deals', {
-        headers: {
-          Cookie: `other_cookie=123; crm_operator_session=${token}; visited=true`,
-        },
-      })
-      assert.equal(await checkIsAuthenticated(req), true)
+      for (const headers of <Record<string, string>[]>[
+        { Authorization: 'Bearer operator-master-key' },
+        { 'x-api-key': 'operator-master-key' },
+        { Authorization: `Bearer ${token}` },
+      ]) {
+        assert.equal(await checkIsAuthenticated(new Request('http://localhost:3000/api/backup', { headers })), false)
+      }
     })
 
-    it('rejects invalid or missing credentials when auth is required', async () => {
-      const unauthReq = new Request('http://localhost:3000/api/deals')
-      assert.equal(await checkIsAuthenticated(unauthReq), false)
-
-      const badTokenReq = new Request('http://localhost:3000/api/deals', {
-        headers: { Authorization: 'Bearer bad-token' },
+    it('rejects a missing or forged cookie', async () => {
+      assert.equal(await checkIsAuthenticated(new Request('http://localhost:3000/api/backup')), false)
+      const forged = new Request('http://localhost:3000/api/backup', {
+        headers: { Cookie: 'crm_operator_session=operator:1:deadbeef' },
       })
-      assert.equal(await checkIsAuthenticated(badTokenReq), false)
-
-      const badKeyReq = new Request('http://localhost:3000/api/deals', {
-        headers: { 'x-api-key': 'wrong-key' },
-      })
-      assert.equal(await checkIsAuthenticated(badKeyReq), false)
+      assert.equal(await checkIsAuthenticated(forged), false)
     })
   })
 })

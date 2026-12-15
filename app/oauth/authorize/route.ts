@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { hasOperatorSession, isAuthRequired, readRequestCookie } from '@/lib/auth/session'
+import { checkIsAuthenticated, isAuthRequired, readRequestCookie } from '@/lib/auth/session'
 import { getWorkspaceSettings } from '@/lib/db/repository'
 import { CHALLENGE_RE, createAuthCode, getOAuthClient, normalizeScope, OAuthError, type OAuthClient } from '@/lib/db/oauth'
 import { isAllowedRedirectUri, mcpResource, publicOrigin, redirectUriMatches } from '@/lib/oauth/config'
@@ -105,7 +105,7 @@ export async function GET(req: Request) {
   const gate = await workspaceGate()
   if (!gate.ok) return html(errorPage(gate.message), 403)
 
-  if (!(await hasOperatorSession(req))) {
+  if (!(await checkIsAuthenticated(req))) {
     // Reuse the normal passcode screen, then come straight back here
     const next = `/oauth/authorize${url.search}`
     return new Response(null, {
@@ -153,7 +153,7 @@ export async function POST(req: Request) {
 
   const gate = await workspaceGate()
   if (!gate.ok) return html(errorPage(gate.message), 403)
-  if (!(await hasOperatorSession(req))) return html(errorPage('Your CRM session ended. Sign in and start again.'), 401)
+  if (!(await checkIsAuthenticated(req))) return html(errorPage('Your CRM session ended. Sign in and start again.'), 401)
 
   const clearCsrf = `${CSRF_COOKIE}=; Path=/oauth/authorize; HttpOnly; SameSite=Strict; Max-Age=0`
   const state = v.params.state

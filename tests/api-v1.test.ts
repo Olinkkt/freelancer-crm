@@ -138,6 +138,22 @@ describe('API v1', () => {
       assert.equal(closed.body.next, 'Send deposit invoice')
     })
 
+    it('changes only the fields a PATCH sends', async () => {
+      const deal = await makeDeal({ notes: 'Wants a dark theme' })
+      const res = await call('PATCH', `/deals/${deal.id}`, { body: { stage: 'Closed' } })
+      assert.equal(res.status, 200, JSON.stringify(res.body))
+      assert.equal(res.body.stage, 'Closed')
+      for (const key of ['title', 'rawAmount', 'next', 'nextDueDate', 'notes', 'contactName']) {
+        assert.deepEqual(res.body[key], deal[key], key)
+      }
+
+      const client = await call('PATCH', `/clients/${deal.contactId}`, { body: { phone: '+420 111 222 333' } })
+      const notes = await call('PATCH', `/clients/${deal.contactId}`, { body: { notes: 'Pays on time' } })
+      assert.equal(notes.body.phone, '+420 111 222 333')
+      assert.equal(notes.body.name, client.body.name)
+      assert.equal(notes.body.email, client.body.email)
+    })
+
     it('sets and clears waiting', async () => {
       const deal = await makeDeal()
       const w = await call('POST', `/deals/${deal.id}/waiting`, { body: { waiting: true } })

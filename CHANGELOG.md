@@ -5,6 +5,8 @@
 - Feature: OAuth 2.1 sign-in for `/api/mcp`, so the CRM can be added as a custom connector in claude.ai, Claude Desktop and the mobile apps. Discovery metadata, dynamic client registration, PKCE (S256), refresh token rotation, consent page on the existing passcode screen, and Connected apps in Settings → API. See `docs/mcp.md`.
 - Feature: `MCP_STATIC_TOKEN` env var, a static bearer token for `/api/mcp`.
 - New env var `PUBLIC_URL`: the public origin used for OAuth.
+- **Breaking:** removed the old `/api/deals`, `/api/contacts` and `/api/follow-ups` routes; use `/api/v1` (`/deals`, `/clients`, `/follow-ups`). The passcode and `AUTH_SECRET` are no longer accepted as a bearer token anywhere. `/api/backup` takes the session or an API token (read to download, write to restore).
+- Security: passcodes stored as unsalted SHA-256 by early versions are re-hashed with scrypt at the next login. If the database can't be read, the gate now stays closed instead of opening.
 - Fix: the browser session cookie is URL-decoded before it is checked in route handlers, so the cookie fallback on `/api/v1` works.
 
 - Fix: `PUT /api/deals` and `PUT /api/contacts` with a partial body no longer blank the fields it leaves out.

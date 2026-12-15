@@ -2,14 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GET, POST } from '@/app/api/backup/route'
 import { createSessionToken } from '@/lib/auth/session'
+import { createApiToken } from '@/lib/db/api-tokens'
+import { db } from '@/lib/db/client'
 import * as repo from '@/lib/db/repository'
 
 test('Backup & Restore API (/api/backup)', async (t) => {
   const secret = 'test-secret-backup-endpoint-32chars!!'
   process.env.AUTH_SECRET = secret
 
-  t.after(() => {
+  t.after(async () => {
     delete process.env.AUTH_SECRET
+    await db.deleteFrom('api_tokens').execute()
   })
 
   await t.test('returns 401 when unauthenticated', async () => {
@@ -21,11 +24,11 @@ test('Backup & Restore API (/api/backup)', async (t) => {
   })
 
   await t.test('exports complete JSON workspace snapshot when authenticated', async () => {
-    const token = await createSessionToken()
+    const token = createSessionToken()
     const authedReq = new Request('http://localhost:3000/api/backup', {
       method: 'GET',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Cookie: `crm_operator_session=${encodeURIComponent(token)}`,
       },
     })
     const res = await GET(authedReq)
@@ -43,7 +46,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
   })
 
   await t.test('restores workspace from JSON snapshot when authenticated', async () => {
-    const token = await createSessionToken()
+    const token = createSessionToken()
     const snapshot = {
       version: '1.0',
       deals: [
@@ -80,7 +83,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Cookie: `crm_operator_session=${encodeURIComponent(token)}`,
       },
       body: JSON.stringify(snapshot),
     })
@@ -102,7 +105,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
   })
 
   await t.test('rejects empty backup with 400 and preserves existing workspace data', async () => {
-    const token = await createSessionToken()
+    const token = createSessionToken()
 
     // Database currently contains 'deal-backup-1' from previous test
     const beforeRestore = await repo.getWorkspaceData()
@@ -113,7 +116,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Cookie: `crm_operator_session=${encodeURIComponent(token)}`,
       },
       body: JSON.stringify({}),
     })
@@ -128,7 +131,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Cookie: `crm_operator_session=${encodeURIComponent(token)}`,
       },
       body: JSON.stringify({
         version: '1.0',
@@ -147,5 +150,18 @@ test('Backup & Restore API (/api/backup)', async (t) => {
     const afterRestore = await repo.getWorkspaceData()
     assert.equal(afterRestore.deals.length, beforeRestore.deals.length)
     assert.equal(afterRestore.deals[0].id, 'deal-backup-1')
+  })
+
+  await t.test('takes API tokens: read to download, write to restore, never the passcode', async () => {
+    const reader = (await createApiToken({ name: 'backup-reader', scopes: ['read'] })).plaintext
+    const bearer = (value: string, method = 'GET') =>
+      new Request('http://localhost:3000/api/backup', {
+        method,
+        headers: { Authorization: `Bearer ${value}`, 'Content-Type': 'application/json' },
+        body: method === 'POST' ? JSON.stringify({ version: '1.0', deals: [] }) : undefined,
+      })
+    assert.equal((await GET(bearer(reader))).status, 200)
+    assert.equal((await POST(bearer(reader, 'POST'))).status, 403)
+    assert.equal((await GET(bearer(secret))).status, 401)
   })
 })

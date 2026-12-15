@@ -7,6 +7,8 @@
 - New env var `PUBLIC_URL`: the public origin used for OAuth.
 - **Breaking:** removed the old `/api/deals`, `/api/contacts` and `/api/follow-ups` routes; use `/api/v1` (`/deals`, `/clients`, `/follow-ups`). The passcode and `AUTH_SECRET` are no longer accepted as a bearer token anywhere. `/api/backup` takes the session or an API token (read to download, write to restore).
 - Security: passcodes stored as unsalted SHA-256 by early versions are re-hashed with scrypt at the next login. If the database can't be read, the gate now stays closed instead of opening.
+- Fix: a backup keeps which deal each follow-up belongs to (it was dropped on export), and restore no longer writes an invalid follow-up tone.
+- Fix: a follow-up edit, delete or tick that fails to save is undone on screen, like every other change.
 - Fix: the browser session cookie is URL-decoded before it is checked in route handlers, so the cookie fallback on `/api/v1` works.
 
 - Fix: `PUT /api/deals` and `PUT /api/contacts` with a partial body no longer blank the fields it leaves out.

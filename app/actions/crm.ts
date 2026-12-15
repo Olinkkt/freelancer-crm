@@ -33,140 +33,91 @@ function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S>
   throw new Error(field ? `${field}: ${issue.message}` : issue?.message || 'Invalid input')
 }
 
-// 1. Fetch entire workspace
-export async function fetchWorkspaceData(): Promise<WorkspaceData> {
+/** Every action: signed-in check, then the work; any failure comes back as one plain message */
+async function action<T>(failure: string, work: () => Promise<T>): Promise<T> {
   await assertAuthenticated()
   try {
-    return await repo.getWorkspaceData()
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to fetch workspace data'))
+    return await work()
+  } catch (err) {
+    throw new Error(sanitizeErrorMessage(err, failure))
   }
 }
 
-// 2. Deals actions
+function found<T>(value: T | null | undefined | false, what: string): T {
+  if (!value) throw new Error(`${what} not found`)
+  return value
+}
+
+export async function fetchWorkspaceData(): Promise<WorkspaceData> {
+  return action('Failed to fetch workspace data', () => repo.getWorkspaceData())
+}
+
+// Deals
+
 export async function createDealAction(dealData: Omit<Deal, 'id'>): Promise<Deal> {
-  await assertAuthenticated()
-  try {
-    return await repo.createDeal(parseInput(DealActionSchema, dealData) as Omit<Deal, 'id'>)
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to create deal'))
-  }
+  return action('Failed to create deal', () =>
+    repo.createDeal(parseInput(DealActionSchema, dealData) as Omit<Deal, 'id'>)
+  )
 }
 
 export async function updateDealAction(deal: Deal): Promise<Deal> {
-  await assertAuthenticated()
-  try {
-    const updated = await repo.updateDeal(parseInput(DealUpdateActionSchema, deal) as Deal)
-    if (!updated) {
-      throw new Error('Deal not found')
-    }
-    return updated
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to update deal'))
-  }
+  return action('Failed to update deal', async () =>
+    found(await repo.updateDeal(parseInput(DealUpdateActionSchema, deal) as Deal), 'Deal')
+  )
 }
 
 export async function deleteDealAction(id: string): Promise<boolean> {
-  await assertAuthenticated()
-  try {
-    const success = await repo.deleteDeal(parseInput(IdInput, id))
-    if (!success) {
-      throw new Error('Deal not found')
-    }
-    return success
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to delete deal'))
-  }
+  return action('Failed to delete deal', async () => found(await repo.deleteDeal(parseInput(IdInput, id)), 'Deal'))
 }
 
 export async function moveDealStageAction(dealId: string, stage: DealStage): Promise<Deal | null> {
-  await assertAuthenticated()
-  try {
-    return await repo.moveDealStage(parseInput(IdInput, dealId), parseInput(DealStageSchema, stage))
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to update deal stage'))
-  }
+  return action('Failed to update deal stage', () =>
+    repo.moveDealStage(parseInput(IdInput, dealId), parseInput(DealStageSchema, stage))
+  )
 }
 
-export async function updateDealChecklistAction(
-  dealId: string,
-  items: DeliverableItem[]
-): Promise<Deal | null> {
-  await assertAuthenticated()
-  try {
-    return await repo.setDealChecklist(parseInput(IdInput, dealId), parseInput(ChecklistSchema, items))
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to update checklist'))
-  }
+export async function updateDealChecklistAction(dealId: string, items: DeliverableItem[]): Promise<Deal | null> {
+  return action('Failed to update checklist', () =>
+    repo.setDealChecklist(parseInput(IdInput, dealId), parseInput(ChecklistSchema, items))
+  )
 }
 
-// 3. Contacts actions
+// Clients
+
 export async function createContactAction(contactData: Omit<Contact, 'id'>): Promise<Contact> {
-  await assertAuthenticated()
-  try {
+  return action('Failed to create contact', async () => {
     const created = await repo.createContact(parseInput(ContactActionSchema, contactData))
     queueContactSync(created.id)
     return created
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to create contact'))
-  }
+  })
 }
 
 export async function updateContactAction(contact: Contact): Promise<Contact> {
-  await assertAuthenticated()
-  try {
-    const updated = await repo.updateContact(parseInput(ContactUpdateActionSchema, contact))
-    if (!updated) {
-      throw new Error('Contact not found')
-    }
+  return action('Failed to update contact', async () => {
+    const updated = found(await repo.updateContact(parseInput(ContactUpdateActionSchema, contact)), 'Contact')
     queueContactSync(updated.id)
     return updated
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to update contact'))
-  }
+  })
 }
 
 export async function deleteContactAction(id: string): Promise<boolean> {
-  await assertAuthenticated()
-  try {
-    const success = await repo.deleteContact(parseInput(IdInput, id))
-    if (!success) {
-      throw new Error('Contact not found')
-    }
-    return success
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to delete contact'))
-  }
+  return action('Failed to delete contact', async () =>
+    found(await repo.deleteContact(parseInput(IdInput, id)), 'Contact')
+  )
 }
 
-// 4. Follow-ups actions
+// Follow-ups
+
 export async function toggleFollowUpAction(id: string): Promise<boolean> {
-  await assertAuthenticated()
-  try {
-    return await repo.toggleFollowUp(parseInput(IdInput, id))
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to toggle follow-up'))
-  }
+  return action('Failed to toggle follow-up', () => repo.toggleFollowUp(parseInput(IdInput, id)))
 }
 
 export async function updateFollowUpAction(followUp: FollowUpItem): Promise<FollowUpItem> {
-  await assertAuthenticated()
-  try {
-    return await repo.updateFollowUp(parseInput(FollowUpActionSchema, followUp))
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to update follow-up'))
-  }
+  return action('Failed to update follow-up', () => repo.updateFollowUp(parseInput(FollowUpActionSchema, followUp)))
 }
 
 export async function deleteFollowUpAction(id: string): Promise<boolean> {
-  await assertAuthenticated()
-  try {
-    const success = await repo.deleteFollowUp(parseInput(IdInput, id))
-    if (!success) {
-      throw new Error('Follow-up not found')
-    }
-    return success
-  } catch (err: any) {
-    throw new Error(sanitizeErrorMessage(err, 'Failed to delete follow-up'))
-  }
+  return action('Failed to delete follow-up', async () =>
+    found(await repo.deleteFollowUp(parseInput(IdInput, id)), 'Follow-up')
+  )
 }

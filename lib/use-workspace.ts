@@ -72,7 +72,7 @@ export function useWorkspace(addToast: AddToast) {
           setCurrentSettings(data.settings)
         }
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to load workspace data:', err)
       addToast('Error loading workspace data', undefined, 'warning')
     } finally {
@@ -83,6 +83,10 @@ export function useWorkspace(addToast: AddToast) {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  /** A save failed: say why (the server already turned the error into plain words) */
+  const failed = (err: unknown, fallback: string) =>
+    addToast(err instanceof Error && err.message ? err.message : fallback, undefined, 'warning')
 
   // Saving a deal under a new client name creates that client on the server;
   // pull the client list again so it shows up without a reload
@@ -102,8 +106,8 @@ export function useWorkspace(addToast: AddToast) {
       setDeals((prev) => [newDeal, ...prev])
       void refreshContactsIfNew(newDeal.contactId)
       addToast(`Added deal "${newDeal.title}"`, 'N')
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to create deal', undefined, 'warning')
+    } catch (err) {
+      failed(err, 'Failed to create deal')
     }
   }
 
@@ -113,8 +117,8 @@ export function useWorkspace(addToast: AddToast) {
       const newContact = await createContactAction(contactData)
       setContacts((prev) => [newContact, ...prev])
       addToast(`Added client "${newContact.name}"`, 'C')
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to create client', undefined, 'warning')
+    } catch (err) {
+      failed(err, 'Failed to create client')
     }
   }
 
@@ -127,10 +131,10 @@ export function useWorkspace(addToast: AddToast) {
       setDeals((prev) => prev.map((d) => (d.id === saved.id ? saved : d)))
       void refreshContactsIfNew(saved.contactId)
       if (!opts?.silent) addToast(`Deal "${saved.title}" updated`)
-    } catch (err: any) {
+    } catch (err) {
       // Nothing was saved: put back what the server still has
       if (previous) setDeals((prev) => prev.map((d) => (d === updated ? previous : d)))
-      addToast(err?.message || 'Failed to update deal', undefined, 'warning')
+      failed(err, 'Failed to update deal')
     }
   }
 
@@ -148,21 +152,23 @@ export function useWorkspace(addToast: AddToast) {
         )
       )
       addToast(`Client "${saved.name}" updated`)
-    } catch (err: any) {
+    } catch (err) {
       if (previous) setContacts((prev) => prev.map((c) => (c === updated ? previous : c)))
-      addToast(err?.message || 'Failed to update client', undefined, 'warning')
+      failed(err, 'Failed to update client')
     }
   }
 
   // Update Follow-up
   const handleUpdateFollowUp = async (updated: FollowUpItem) => {
+    const previous = followUps.find((f) => f.id === updated.id)
     setFollowUps((prev) => prev.map((f) => (f.id === updated.id ? updated : f)))
     try {
       const saved = await updateFollowUpAction(updated)
       setFollowUps((prev) => prev.map((f) => (f.id === saved.id ? saved : f)))
       addToast('Follow-up updated')
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to update follow-up', undefined, 'warning')
+    } catch (err) {
+      if (previous) setFollowUps((prev) => prev.map((f) => (f === updated ? previous : f)))
+      failed(err, 'Failed to update follow-up')
     }
   }
 
@@ -174,12 +180,12 @@ export function useWorkspace(addToast: AddToast) {
     try {
       await deleteDealAction(id)
       addToast('Deal deleted')
-    } catch (err: any) {
+    } catch (err) {
       // The delete failed, so the deal still exists: show it again
       if (removed) {
         setDeals((prev) => (prev.some((d) => d.id === id) ? prev : [...prev.slice(0, index), removed, ...prev.slice(index)]))
       }
-      addToast(err?.message || 'Failed to delete deal', undefined, 'warning')
+      failed(err, 'Failed to delete deal')
     }
   }
 
@@ -198,20 +204,28 @@ export function useWorkspace(addToast: AddToast) {
       await deleteContactAction(id)
       setContacts((prev) => prev.filter((c) => c.id !== id))
       addToast(`Client "${name}" deleted`)
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to delete client', undefined, 'warning')
+    } catch (err) {
+      failed(err, 'Failed to delete client')
     }
   }
 
   // Delete Follow-up
   const handleDeleteFollowUp = async (id: string) => {
+    const index = followUps.findIndex((f) => f.id === id)
+    const removed = followUps[index]
+    const wasCompleted = completedFollowUps.includes(id)
     setFollowUps((prev) => prev.filter((f) => f.id !== id))
     setCompletedFollowUps((prev) => prev.filter((x) => x !== id))
     addToast('Follow-up removed')
     try {
       await deleteFollowUpAction(id)
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to delete follow-up', undefined, 'warning')
+    } catch (err) {
+      // Still on the server: show it again
+      if (removed) {
+        setFollowUps((prev) => (prev.some((f) => f.id === id) ? prev : [...prev.slice(0, index), removed, ...prev.slice(index)]))
+        if (wasCompleted) setCompletedFollowUps((prev) => (prev.includes(id) ? prev : [...prev, id]))
+      }
+      failed(err, 'Failed to delete follow-up')
     }
   }
 
@@ -225,11 +239,11 @@ export function useWorkspace(addToast: AddToast) {
       if (updated) {
         setDeals((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
       }
-    } catch (err: any) {
+    } catch (err) {
       if (previousStage) {
         setDeals((prev) => prev.map((d) => (d.id === dealId && d.stage === newStage ? { ...d, stage: previousStage } : d)))
       }
-      addToast(err?.message || 'Failed to move deal stage', undefined, 'warning')
+      failed(err, 'Failed to move deal stage')
     }
   }
 
@@ -238,24 +252,24 @@ export function useWorkspace(addToast: AddToast) {
     setDeals((prev) => prev.map((d) => (d.id === dealId ? { ...d, deliverables: items } : d)))
     try {
       await updateDealChecklistAction(dealId, items)
-    } catch (err: any) {
+    } catch (err) {
       // Only undo this edit; a later one may already be on screen
       setDeals((prev) =>
         prev.map((d) => (d.id === dealId && d.deliverables === items ? { ...d, deliverables: previousItems } : d))
       )
-      addToast(err?.message || 'Failed to save board', undefined, 'warning')
+      failed(err, 'Failed to save board')
     }
   }
 
   // Follow-up toggle complete
   const toggleFollowUp = async (id: string) => {
-    setCompletedFollowUps((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    )
+    const flip = (prev: string[]) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
+    setCompletedFollowUps(flip)
     try {
       await toggleFollowUpAction(id)
-    } catch (err: any) {
-      addToast(err?.message || 'Failed to update follow-up', undefined, 'warning')
+    } catch (err) {
+      setCompletedFollowUps(flip)
+      failed(err, 'Failed to update follow-up')
     }
   }
 

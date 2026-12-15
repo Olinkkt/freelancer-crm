@@ -66,6 +66,18 @@ describe('Restore and counts keep existing data', () => {
     assert.ok(deals.findIndex((d) => d.id === 'd-new') < deals.findIndex((d) => d.id === 'd-old'))
   })
 
+  it('a backup round-trip keeps which deal a follow-up belongs to', async () => {
+    const deal = await seedDeal()
+    await repo.syncTodos(['Call about the logo'], 'Jana', deal.id)
+    const exported = await repo.getWorkspaceData()
+    assert.equal(exported.followUps[0].dealId, deal.id)
+
+    await repo.restoreWorkspaceData(BackupPayloadSchema.parse({ ...exported, settings: undefined }) as any)
+    const { followUps } = await repo.getWorkspaceData()
+    assert.equal(followUps[0].dealId, deal.id)
+    assert.equal(followUps[0].tone, 'urgent')
+  })
+
   it('moveDealStage returns the fresh updatedAt', async () => {
     const deal = await seedDeal()
     const moved = await repo.moveDealStage(deal.id, 'Closed')

@@ -24,16 +24,20 @@ const DB_ERROR_PATTERNS = [
   /pragma/i,
 ]
 
+const messageOf = (err: unknown): unknown =>
+  typeof err === 'string' ? err : (err as { message?: unknown } | null | undefined)?.message
+
 export function isDatabaseError(err: unknown): boolean {
   if (!err) return false
-  const msg = typeof err === 'string' ? err : (err as any)?.message || String(err)
+  const message = messageOf(err)
+  const msg = typeof message === 'string' && message ? message : String(err)
   return DB_ERROR_PATTERNS.some((pattern) => pattern.test(msg))
 }
 
 export function sanitizeErrorMessage(err: unknown, fallbackMessage: string = 'A database error occurred'): string {
   if (!err) return fallbackMessage
 
-  const msg = typeof err === 'string' ? err : (err as any)?.message
+  const msg = messageOf(err)
   if (!msg || typeof msg !== 'string') return fallbackMessage
 
   if (isDatabaseError(msg)) {

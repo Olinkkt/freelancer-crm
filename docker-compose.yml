@@ -13,6 +13,9 @@ services:
       - HOSTNAME=0.0.0.0
       - DATABASE_URL=file:/app/data/crm.db
       # - AUTH_SECRET=your_32_char_hex_secret_here
+      # Public origin; required for the claude.ai connector (OAuth), see docs/mcp.md
+      # - PUBLIC_URL=https://crm.example.com
+      # - MCP_STATIC_TOKEN=output_of_openssl_rand_hex_32
       # Or PostgreSQL:
       # - DATABASE_URL=postgresql://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD:-crm_secret}@db:5432/${POSTGRES_DB:-crm_db}?schema=public
     volumes:

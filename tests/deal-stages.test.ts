@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEAL_STAGES, OPEN_DEAL_STAGES, PM_STAGES, ACTIVE_PROJECT_STAGES, isPmStage, nextDealStage } from '@/lib/crm-types'
-import { ChecklistSchema, DealBackupSchema, DealCreateInputSchema } from '@/lib/validations'
-import { buildToday } from '@/components/home/today-list'
+import { ChecklistSchema, DealActionSchema, DealBackupSchema } from '@/lib/validations'
+import { buildToday } from '@/lib/home/today'
 import type { Deal } from '@/lib/crm-types'
 
 describe('Deal stages', () => {
@@ -27,10 +27,10 @@ describe('Deal stages', () => {
 
   it('accepts every pipeline stage and rejects Paid/Lost on create', () => {
     for (const stage of DEAL_STAGES) {
-      assert.ok(DealCreateInputSchema.safeParse({ title: 'X', contactName: 'Y', stage }).success, stage)
+      assert.ok(DealActionSchema.safeParse({ title: 'X', contactName: 'Y', stage }).success, stage)
     }
     for (const stage of ['Paid', 'Lost', 'Discovery', 'Zaloha', 'Won', 'Warranty']) {
-      assert.ok(!DealCreateInputSchema.safeParse({ title: 'X', contactName: 'Y', stage }).success, stage)
+      assert.ok(!DealActionSchema.safeParse({ title: 'X', contactName: 'Y', stage }).success, stage)
     }
   })
 

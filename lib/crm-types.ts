@@ -148,6 +148,8 @@ export interface Contact {
 
 export interface FollowUpItem {
   id: string
+  /** The deal this reminder belongs to, if any */
+  dealId?: string
   day: 'Today' | 'Tomorrow' | 'This week' | 'Next week' | 'Later' | string
   company: string
   action: string

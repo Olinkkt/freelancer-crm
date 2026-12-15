@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { db } from './client'
 import { ensureDbInitialized } from './init'
 
-export const API_SCOPES = ['read', 'write'] as const
+const API_SCOPES = ['read', 'write'] as const
 export type ApiScope = (typeof API_SCOPES)[number]
 
 /** Prefix that marks a scoped API token; anything else is not one */

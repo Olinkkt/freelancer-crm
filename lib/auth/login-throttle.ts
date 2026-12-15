@@ -6,6 +6,15 @@
  * 30 seconds up to 15 minutes. A workspace-wide cap covers clients that fake their IP.
  */
 
+/**
+ * Who a request comes from, for attempt and rate limits. Behind a proxy this
+ * is the forwarded address, which a client can fake, so every limit that uses
+ * it also has a global cap.
+ */
+export function clientAddress(headers: Pick<Headers, 'get'>): string {
+  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip')?.trim() || 'local'
+}
+
 const FREE_ATTEMPTS = 5
 const BASE_LOCK_MS = 30_000
 const MAX_LOCK_MS = 15 * 60_000

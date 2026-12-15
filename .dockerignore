@@ -11,7 +11,6 @@ pnpm-debug.log
 .env*.local
 *.md
 !README.md
-calendar_component_idea.png
 .DS_Store
 *.tsbuildinfo
 data/

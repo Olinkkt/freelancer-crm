@@ -1,7 +1,7 @@
 import { ACTIVE_PROJECT_STAGES, Deal, cardColumn } from '@/lib/crm-types'
 import { daysUntil, normalizeDueDate } from '@/lib/due-date'
 
-export type ProjectFlag = 'blocked' | 'invoice' | 'late' | 'waiting' | null
+type ProjectFlag = 'blocked' | 'invoice' | 'late' | 'waiting' | null
 
 export interface ProjectRow {
   deal: Deal

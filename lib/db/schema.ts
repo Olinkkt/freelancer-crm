@@ -102,6 +102,45 @@ interface InvoicerLinkTable {
   last_error: string | null
 }
 
+/** A client registered through dynamic client registration (RFC 7591). Public clients only (PKCE). */
+interface OAuthClientTable {
+  client_id: string
+  client_name: string
+  redirect_uris: string // JSON string[]
+  created_at: string
+}
+
+/** Authorization codes: hashed, single-use, a few minutes long */
+interface OAuthCodeTable {
+  code_hash: string
+  /** Ties every token issued from this code together, so a replayed code or refresh token revokes them all */
+  family_id: string
+  client_id: string
+  redirect_uri: string
+  code_challenge: string
+  scope: string
+  resource: string | null
+  expires_at: string
+  used: number // 0 or 1
+  created_at: string
+}
+
+/** Access + refresh token pairs (both hashed). A refresh rotates the pair: the old row is revoked. */
+interface OAuthTokenTable {
+  id: string
+  family_id: string
+  access_token_hash: string
+  refresh_token_hash: string
+  client_id: string
+  scope: string
+  resource: string | null
+  expires_at: string
+  refresh_expires_at: string
+  revoked: number // 0 or 1
+  created_at: string
+  last_used_at: string | null
+}
+
 export interface Database {
   contacts: ContactTable
   deals: DealTable
@@ -110,4 +149,7 @@ export interface Database {
   api_tokens: ApiTokenTable
   api_audit_log: ApiAuditLogTable
   invoicer_link: InvoicerLinkTable
+  oauth_clients: OAuthClientTable
+  oauth_codes: OAuthCodeTable
+  oauth_tokens: OAuthTokenTable
 }

@@ -21,6 +21,7 @@ import {
 import { Deal, Contact } from '@/lib/crm-types'
 import { fuzzyScoreFields } from '@/lib/fuzzy'
 import { ScratchpadEditor } from '../drawers/scratchpad-editor'
+import { useNotesAutosave } from '@/lib/use-notes-autosave'
 
 export type PaletteActionType =
   | 'navigate'
@@ -86,28 +87,19 @@ export function CommandPalette({
   onUpdateDealRef.current = onUpdateDeal
 
   // Deal notes autosave: debounce while typing, flush on back / switch / close
-  const pendingNotesRef = useRef<{ dealId: string; notes: string } | null>(null)
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
-
-  const flushNotes = () => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = null
-    const pending = pendingNotesRef.current
-    if (!pending) return
-    pendingNotesRef.current = null
-    const d = dealsRef.current.find((x) => x.id === pending.dealId)
-    if (d && d.notes !== pending.notes) onUpdateDealRef.current?.({ ...d, notes: pending.notes }, { silent: true })
-    setSaveState('saved')
-  }
+  const {
+    state: saveState,
+    setState: setSaveState,
+    queue: queueNotes,
+    flush: flushNotes,
+  } = useNotesAutosave((dealId, notes) => {
+    const d = dealsRef.current.find((x) => x.id === dealId)
+    if (d && d.notes !== notes) onUpdateDealRef.current?.({ ...d, notes }, { silent: true })
+  })
 
   const handleChangeNotes = (value: string) => {
     setScratchpadNotes(value)
-    if (!targetDealId) return
-    pendingNotesRef.current = { dealId: targetDealId, notes: value }
-    setSaveState('saving')
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(flushNotes, 600)
+    if (targetDealId) queueNotes(targetDealId, value)
   }
 
   // Flush anything pending when the palette closes

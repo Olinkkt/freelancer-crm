@@ -118,7 +118,7 @@ export const TodaySchema = z
   })
   .meta({ id: 'Today', description: 'What to act on now, same grouping as the Home screen' })
 
-export const ProjectRowSchema = z.object({
+const ProjectRowSchema = z.object({
   dealId: z.string(),
   title: z.string(),
   client: z.string(),

@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { FileText, X } from 'lucide-react'
 import type { Deal } from '@/lib/crm-types'
 import { ScratchpadEditor } from '@/components/drawers/scratchpad-editor'
+import { useNotesAutosave } from '@/lib/use-notes-autosave'
 
 interface NotesModalProps {
   deal: Deal | null
@@ -19,33 +20,17 @@ interface NotesModalProps {
  */
 function NotesModalImpl({ deal, onClose, onSave }: NotesModalProps) {
   const [notes, setNotes] = useState(deal?.notes ?? '')
-  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle')
-  const dealRef = useRef(deal)
-  dealRef.current = deal
-  const onSaveRef = useRef(onSave)
-  onSaveRef.current = onSave
-  const dirtyRef = useRef(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const notesRef = useRef(notes)
-  notesRef.current = notes
-
-  const flush = () => {
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = null
-    const d = dealRef.current
-    if (!dirtyRef.current || !d) return
-    dirtyRef.current = false
-    onSaveRef.current({ ...d, notes: notesRef.current }, { silent: true })
-    setState('saved')
-  }
+  // The latest version of every deal shown here, so a save lands on the deal the text was typed for
+  const seen = useRef(new Map<string, Deal>())
+  if (deal) seen.current.set(deal.id, deal)
+  const { state, setState, queue, flush } = useNotesAutosave((dealId, text) => {
+    const d = seen.current.get(dealId)
+    if (d && (d.notes ?? '') !== text) onSave({ ...d, notes: text }, { silent: true })
+  })
 
   const change = (value: string) => {
-    notesRef.current = value
     setNotes(value)
-    dirtyRef.current = true
-    setState('saving')
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(flush, 600)
+    if (deal) queue(deal.id, value)
   }
 
   const close = () => {
@@ -57,7 +42,6 @@ function NotesModalImpl({ deal, onClose, onSave }: NotesModalProps) {
     if (!deal) return
     setNotes(deal.notes ?? '')
     setState('idle')
-    dirtyRef.current = false
     return () => flush()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deal?.id])

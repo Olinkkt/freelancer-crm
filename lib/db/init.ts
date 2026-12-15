@@ -2,7 +2,7 @@ import { sql } from 'kysely'
 import { normalizeDueDate } from '@/lib/due-date'
 import { db } from './client'
 
-const SCHEMA_VERSION = 17
+const SCHEMA_VERSION = 18
 
 const globalForInit = globalThis as unknown as {
   dbInitPromise?: Promise<void>
@@ -189,6 +189,46 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     `.execute(db)
     await addColumnIfMissing('contacts', 'invoicer_client_id', 'TEXT')
 
+    // v18: OAuth 2.1 for the MCP endpoint (claude.ai custom connectors). Only hashes of codes and tokens are stored.
+    await sql`
+      CREATE TABLE IF NOT EXISTS oauth_clients (
+        client_id TEXT PRIMARY KEY,
+        client_name TEXT NOT NULL,
+        redirect_uris TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `.execute(db)
+    await sql`
+      CREATE TABLE IF NOT EXISTS oauth_codes (
+        code_hash TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        redirect_uri TEXT NOT NULL,
+        code_challenge TEXT NOT NULL,
+        scope TEXT NOT NULL,
+        resource TEXT,
+        expires_at TEXT NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+    `.execute(db)
+    await sql`
+      CREATE TABLE IF NOT EXISTS oauth_tokens (
+        id TEXT PRIMARY KEY,
+        family_id TEXT NOT NULL,
+        access_token_hash TEXT NOT NULL UNIQUE,
+        refresh_token_hash TEXT NOT NULL UNIQUE,
+        client_id TEXT NOT NULL,
+        scope TEXT NOT NULL,
+        resource TEXT,
+        expires_at TEXT NOT NULL,
+        refresh_expires_at TEXT NOT NULL,
+        revoked INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        last_used_at TEXT
+      );
+    `.execute(db)
+
     // Migration (v7): Google Calendar OAuth removed; drop its token and event-mapping tables
     await sql`DROP TABLE IF EXISTS google_calendar_events;`.execute(db)
     await sql`DROP TABLE IF EXISTS google_calendar_integrations;`.execute(db)
@@ -203,6 +243,8 @@ export async function ensureDbInitialized(force = false): Promise<void> {
       await sql`CREATE INDEX IF NOT EXISTS idx_follow_ups_deal ON follow_ups(deal_id);`.execute(db)
       await sql`CREATE INDEX IF NOT EXISTS idx_audit_idempotency ON api_audit_log(token_id, idempotency_key);`.execute(db)
       await sql`CREATE INDEX IF NOT EXISTS idx_audit_at ON api_audit_log(at);`.execute(db)
+      await sql`CREATE INDEX IF NOT EXISTS idx_oauth_tokens_family ON oauth_tokens(family_id);`.execute(db)
+      await sql`CREATE INDEX IF NOT EXISTS idx_oauth_tokens_client ON oauth_tokens(client_id);`.execute(db)
     } catch {
       // Ignore index creation errors if dialect differs
     }

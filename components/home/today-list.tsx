@@ -6,10 +6,7 @@ import { RowActionMenu } from '@/components/ui/row-action-menu'
 import { Deal, FollowUpItem } from '@/lib/crm-types'
 import { formatDue, normalizeDueDate } from '@/lib/due-date'
 
-import { buildToday, buildUpcoming, type TodayGroups, type TodayItem } from '@/lib/home/today'
-
-export { buildToday, buildUpcoming }
-export type { TodayGroups, TodayItem }
+import type { TodayGroups, TodayItem } from '@/lib/home/today'
 
 const TODAY_CAP = 5
 

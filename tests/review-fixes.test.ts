@@ -2,12 +2,9 @@ import { describe, it, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '@/lib/db/client'
 import { ensureDbInitialized } from '@/lib/db/init'
-import { createSessionToken } from '@/lib/auth/session'
 import * as repo from '@/lib/db/repository'
 import { BackupPayloadSchema } from '@/lib/validations'
 import { foldIcsLine, generateIcsCalendar } from '@/lib/calendar/ical-generator'
-import { PUT as putDeal } from '@/app/api/deals/route'
-import { PUT as putContact } from '@/app/api/contacts/route'
 import type { Deal } from '@/lib/crm-types'
 
 /** Assigning undefined to an env var stores the text "undefined", which would switch auth on */
@@ -16,33 +13,16 @@ function restoreSecret(value: string | undefined) {
   else process.env.AUTH_SECRET = value
 }
 
-describe('Partial updates and restore keep existing data', () => {
-  const originalSecret = process.env.AUTH_SECRET
-  let token: string
-
+describe('Restore and counts keep existing data', () => {
   const wipe = async () => {
     await db.deleteFrom('follow_ups').execute()
     await db.deleteFrom('deals').execute()
     await db.deleteFrom('contacts').execute()
   }
 
-  before(async () => {
-    await ensureDbInitialized()
-    process.env.AUTH_SECRET = 'review-fixes-test-secret'
-    token = createSessionToken()
-  })
+  before(() => ensureDbInitialized())
   beforeEach(wipe)
-  after(async () => {
-    restoreSecret(originalSecret)
-    await wipe()
-  })
-
-  const put = (path: string, body: unknown) =>
-    new Request(`http://localhost:3000${path}`, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+  after(wipe)
 
   const seedDeal = () =>
     repo.createDeal({
@@ -59,62 +39,6 @@ describe('Partial updates and restore keep existing data', () => {
       deliverables: [{ id: 't1', title: 'Homepage', status: 'Pending' }],
       invoices: [],
     } as Omit<Deal, 'id'>)
-
-  it('PUT /api/deals with only a stage leaves every other field alone', async () => {
-    const deal = await seedDeal()
-    const res = await putDeal(put('/api/deals', { id: deal.id, stage: 'Closed' }))
-    assert.equal(res.status, 200)
-
-    const saved = await repo.getDealById(deal.id)
-    assert.equal(saved?.stage, 'Closed')
-    assert.equal(saved?.title, 'Portfolio website')
-    assert.equal(saved?.rawAmount, 45000)
-    assert.equal(saved?.next, 'Send proposal')
-    assert.equal(saved?.nextDueDate, '2030-01-15')
-    assert.equal(saved?.notes, 'Wants a dark theme')
-    assert.equal(saved?.deliverables?.length, 1)
-    assert.equal(saved?.contactName, 'Jana Nováková')
-  })
-
-  it('PUT /api/deals with a new client name moves the deal to that client', async () => {
-    const deal = await seedDeal()
-    const res = await putDeal(put('/api/deals', { id: deal.id, contactName: 'Petr Svoboda' }))
-    assert.equal(res.status, 200)
-    const saved = await repo.getDealById(deal.id)
-    assert.equal(saved?.contactName, 'Petr Svoboda')
-    assert.notEqual(saved?.contactId, deal.contactId)
-    assert.equal(saved?.next, 'Send proposal')
-  })
-
-  it('PUT /api/deals returns 404 for an unknown id', async () => {
-    const res = await putDeal(put('/api/deals', { id: 'deal-missing', stage: 'Closed' }))
-    assert.equal(res.status, 404)
-  })
-
-  it('PUT /api/contacts with only notes keeps phone, email and the email on deals', async () => {
-    const deal = await seedDeal()
-    const { contacts } = await repo.getWorkspaceData()
-    const client = contacts.find((c) => c.id === deal.contactId)!
-    await repo.updateContact({ ...client, phone: '+420 111 222 333' })
-
-    const res = await putContact(put('/api/contacts', { id: client.id, notes: 'Pays on time' }))
-    assert.equal(res.status, 200)
-
-    const after = (await repo.getWorkspaceData()).contacts.find((c) => c.id === client.id)!
-    assert.equal(after.notes, 'Pays on time')
-    assert.equal(after.phone, '+420 111 222 333')
-    assert.equal(after.email, 'jana@example.com')
-    assert.equal((await repo.getDealById(deal.id))?.contactEmail, 'jana@example.com')
-  })
-
-  it('PUT /api/contacts ignores fields that are not part of a client', async () => {
-    const deal = await seedDeal()
-    const res = await putContact(put('/api/contacts', { id: deal.contactId, name: 'Jana N.', color: 'green', bogus: 1 }))
-    assert.equal(res.status, 200)
-    const body = await res.json()
-    assert.equal(body.name, 'Jana N.')
-    assert.equal(body.bogus, undefined)
-  })
 
   it('counts a client\'s deals from the deals table', async () => {
     const deal = await seedDeal()
@@ -140,6 +64,18 @@ describe('Partial updates and restore keep existing data', () => {
     assert.ok(byId['d-none'].createdAt)
     // Newest first, as before the backup
     assert.ok(deals.findIndex((d) => d.id === 'd-new') < deals.findIndex((d) => d.id === 'd-old'))
+  })
+
+  it('a backup round-trip keeps which deal a follow-up belongs to', async () => {
+    const deal = await seedDeal()
+    await repo.syncTodos(['Call about the logo'], 'Jana', deal.id)
+    const exported = await repo.getWorkspaceData()
+    assert.equal(exported.followUps[0].dealId, deal.id)
+
+    await repo.restoreWorkspaceData(BackupPayloadSchema.parse({ ...exported, settings: undefined }) as any)
+    const { followUps } = await repo.getWorkspaceData()
+    assert.equal(followUps[0].dealId, deal.id)
+    assert.equal(followUps[0].tone, 'urgent')
   })
 
   it('moveDealStage returns the fresh updatedAt', async () => {

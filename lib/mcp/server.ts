@@ -20,8 +20,8 @@ import { rulesMarkdown } from '@/lib/api/rules'
 import type { Principal } from '@/lib/api/auth'
 import { MCP_PROMPTS, renderPrompt } from './prompts'
 
-export const MCP_SERVER_NAME = 'freelancer-crm'
-export const MCP_SERVER_VERSION = '1.0.0'
+const MCP_SERVER_NAME = 'freelancer-crm'
+const MCP_SERVER_VERSION = '1.0.0'
 
 const INSTRUCTIONS = `Freelancer CRM for one operator. Clients are people (no companies). One pipeline: Lead → Qualified → Proposal → Closed (contract signed) → Deposit → Materials → Build → Handoff → Revisions → Completed.
 Every deal needs a next action with a due date, unless it is waiting on the client.
@@ -49,13 +49,13 @@ function inlineRefs(schema: JsonSchema): JsonSchema {
   return walk(schema, 0) as JsonSchema
 }
 
-export function toolInputSchema(op: Operation): JsonSchema {
+function toolInputSchema(op: Operation): JsonSchema {
   const json = z.toJSONSchema(operationInput(op), { target: 'draft-2020-12', unrepresentable: 'any', io: 'input' }) as JsonSchema
   return inlineRefs(json)
 }
 
 /** MCP tools this principal may call. Read-only tokens never see write tools. */
-export function toolsFor(principal: Principal) {
+function toolsFor(principal: Principal) {
   return OPERATIONS.filter((op) => op.mcp !== false && principal.scopes.includes(op.scope)).map((op) => ({
     name: op.name,
     title: op.title,

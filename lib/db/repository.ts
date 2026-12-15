@@ -1,4 +1,4 @@
-import { Kysely } from 'kysely'
+import { Kysely, type Selectable } from 'kysely'
 import { normalizeDueDate } from '@/lib/due-date'
 import { db } from './client'
 import { Database } from './schema'
@@ -80,7 +80,7 @@ async function resolveDealClient(
   return created
 }
 
-function mapDealRow(r: any): Deal {
+function mapDealRow(r: Selectable<Database['deals']>): Deal {
   const stage = (r.stage as DealStage) || 'Lead'
 
   return {
@@ -146,6 +146,7 @@ export async function getWorkspaceData(): Promise<WorkspaceData> {
     action: r.action,
     time: r.time,
     tone: r.tone as FollowUpItem['tone'],
+    dealId: r.deal_id ?? undefined,
     completed: Boolean(r.completed),
   }))
 
@@ -867,7 +868,7 @@ export async function restoreWorkspaceData(snapshot: {
             notes: ct.notes ?? null,
             deals: ct.deals || 0,
             last_touch: ct.lastTouch || 'Today',
-            color: (ct.color as any) || 'blue',
+            color: ct.color || 'blue',
             created_at: now,
             updated_at: now,
           })
@@ -897,7 +898,7 @@ export async function restoreWorkspaceData(snapshot: {
             contact_email: client.email || null,
             notes: d.notes ?? null,
             start_date: d.startDate ?? null,
-            end_date: (d as any).endDate ?? null,
+            end_date: d.endDate ?? null,
             deliverables: d.deliverables ? JSON.stringify(d.deliverables) : null,
             invoices: d.invoices ? JSON.stringify(d.invoices) : null,
             // Keep the original timestamps: deals are listed newest first by created_at
@@ -915,12 +916,12 @@ export async function restoreWorkspaceData(snapshot: {
           .insertInto('follow_ups')
           .values({
             id: f.id,
-            deal_id: (f as any).dealId ?? null,
+            deal_id: f.dealId ?? null,
             day: f.day || 'Today',
             company: f.company,
             action: f.action,
             time: f.time,
-            tone: f.tone || 'neutral',
+            tone: f.tone === 'urgent' ? 'urgent' : 'normal',
             completed: f.completed ? 1 : 0,
             created_at: now,
           })

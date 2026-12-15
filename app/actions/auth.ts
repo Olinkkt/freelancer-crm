@@ -3,8 +3,9 @@
 import {
   isAuthRequired,
   checkIsAuthenticated,
-  verifyPassword,
+  matchesAuthSecret,
   hashPasscode,
+  isLegacyPasscodeHash,
   verifyPasscode,
   setOperatorSession,
   clearOperatorSession,
@@ -17,13 +18,12 @@ import {
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { sanitizeErrorMessage } from '@/lib/errors'
 import { headers } from 'next/headers'
-import { loginRetryAfter, recordLoginFailure, recordLoginSuccess } from '@/lib/auth/login-throttle'
+import { clientAddress, loginRetryAfter, recordLoginFailure, recordLoginSuccess } from '@/lib/auth/login-throttle'
 
-/** Who is trying to log in, for the attempt limit. Behind a proxy this is the forwarded address. */
+/** Who is trying to log in, for the attempt limit */
 async function loginClient(): Promise<string> {
   try {
-    const h = await headers()
-    return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim() || 'local'
+    return clientAddress(await headers())
   } catch {
     // Outside a request (tests, scripts)
     return 'local'
@@ -82,7 +82,7 @@ export async function claimWorkspaceAction(params: {
 
     // Claim protection: If AUTH_SECRET is set, claimant must provide matching setupToken
     if (isAuthRequired()) {
-      if (!params.setupToken || !verifyPassword(params.setupToken)) {
+      if (!params.setupToken || !matchesAuthSecret(params.setupToken)) {
         return {
           success: false,
           error: 'Unauthorized: Valid setup token (AUTH_SECRET) required to claim this workspace.',
@@ -149,13 +149,14 @@ export async function loginOperator(passcode: string): Promise<{ success: boolea
     return { success: false, error: `Too many wrong passcodes. Try again in ${when}.` }
   }
 
-  // The DB passcode hash if configured, else the AUTH_SECRET env value
-  const correct =
-    (typeof passcode === 'string' && !!settings?.passcodeHash && verifyPasscode(passcode, settings.passcodeHash)) ||
-    (typeof passcode === 'string' && envAuthRequired && verifyPassword(passcode))
-
-  if (correct) {
+  // The DB passcode if one is set, or AUTH_SECRET
+  const viaPasscode = verifyPasscode(passcode, settings?.passcodeHash)
+  if (viaPasscode || matchesAuthSecret(passcode)) {
     recordLoginSuccess(client)
+    // Early versions stored unsalted SHA-256; store scrypt from now on
+    if (viaPasscode && settings?.passcodeHash && isLegacyPasscodeHash(settings.passcodeHash)) {
+      await updateWorkspaceSettings({ passcodeHash: hashPasscode(passcode) })
+    }
     await setOperatorSession()
     return { success: true }
   }

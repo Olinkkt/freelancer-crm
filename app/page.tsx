@@ -267,6 +267,20 @@ export default function Page() {
         return
       }
 
+      // j / k move between list rows; Enter opens the focused one natively
+      const rowModalOpen = previewContact !== null || editingFollowUp !== null || isEditSettingsOpen
+      if (!rowModalOpen && (step === 'j' || step === 'k')) {
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-nav-row]:not(:disabled)')]
+        if (rows.length > 0) {
+          e.preventDefault()
+          const current = rows.indexOf(document.activeElement as HTMLElement)
+          const delta = step === 'j' ? 1 : -1
+          const next = current === -1 ? 0 : Math.min(Math.max(current + delta, 0), rows.length - 1)
+          rows[next].focus()
+          return
+        }
+      }
+
       // First key of a chord
       if (ids.some((id) => shortcuts[id].startsWith(`${step} `))) {
         e.preventDefault()
@@ -289,6 +303,9 @@ export default function Page() {
     isShortcutsOpen,
     isNewDealOpen,
     isNewContactOpen,
+    previewContact,
+    editingFollowUp,
+    isEditSettingsOpen,
     addToast,
     activeView,
     dealReturnView,

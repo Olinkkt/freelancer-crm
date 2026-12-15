@@ -44,11 +44,11 @@ export const SHORTCUTS: ShortcutDef[] = [
 /** Keys that always work the same way and can't be changed. */
 const FIXED_SHORTCUTS = [
   { section: 'Global', label: 'Close modal or palette, or go back from a deal', keys: ['Esc'] },
-  { section: 'Deals list', label: 'Focus next deal', keys: ['Tab'] },
-  { section: 'Deals list', label: 'Open focused deal', keys: ['↵'] },
+  { section: 'Lists', label: 'Next / previous row', keys: ['J', 'K'] },
+  { section: 'Lists', label: 'Open focused row', keys: ['↵'] },
 ]
 
-const SECTION_ORDER = ['Global', 'Quick actions', 'Palette', 'Deals list', 'Go to']
+const SECTION_ORDER = ['Global', 'Quick actions', 'Palette', 'Lists', 'Go to']
 
 export type Bindings = Record<ShortcutId, string>
 

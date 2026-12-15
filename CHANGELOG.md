@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: `j` / `k` move between rows on Home, Clients and Deals (`Enter` opens). The listed `Tab` shortcut started at the sidebar, not the first deal.
 - Style: the passcode screen is light like the rest of the app and shows the F key logo. Home project rows no longer truncate on desktop, and the hardcoded "Last synced just now" note is gone.
 - Feature: OAuth 2.1 sign-in for `/api/mcp`, so the CRM can be added as a custom connector in claude.ai, Claude Desktop and the mobile apps. Discovery metadata, dynamic client registration, PKCE (S256), refresh token rotation, consent page on the existing passcode screen, and Connected apps in Settings → API. See `docs/mcp.md`.
 - Feature: `MCP_STATIC_TOKEN` env var, a static bearer token for `/api/mcp`.

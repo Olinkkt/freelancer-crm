@@ -50,7 +50,7 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
           const pct = row.tasksTotal ? Math.round((row.tasksDone / row.tasksTotal) * 100) : 0
           return (
             <li key={deal.id} className="project-row">
-              <button type="button" className="project-main" onClick={() => onOpenDeal(deal)}>
+              <button type="button" className="project-main" data-nav-row onClick={() => onOpenDeal(deal)}>
                 <span className="project-title">
                   <strong>{deal.title}</strong>
                   <em>{deal.contactName}</em>

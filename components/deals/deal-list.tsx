@@ -165,6 +165,7 @@ export function DealList({
             <div
               key={deal.id}
               className="deals-list-row"
+              data-nav-row
               role="button"
               tabIndex={0}
               aria-label={`Open ${deal.title}`}

@@ -989,6 +989,13 @@ button {
   color: var(--color-slate-600);
 }
 
+.today-row-main:focus-visible,
+.project-main:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .today-row-main:not(:disabled):hover strong {
   color: var(--blue);
 }

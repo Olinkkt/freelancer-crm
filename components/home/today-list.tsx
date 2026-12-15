@@ -54,6 +54,7 @@ export function TodayList({
       <button
         type="button"
         className="today-row-main"
+        data-nav-row
         disabled={item.kind !== 'deal'}
         onClick={() => item.kind === 'deal' && onOpenDeal(item.deal)}
         title={`${item.title} · ${item.detail}`}
@@ -128,7 +129,7 @@ export function TodayList({
                 {upcomingShown.map((deal) => (
                   <li key={deal.id} className="followup-row today-row">
                     <span className="today-dot" aria-hidden />
-                    <button type="button" className="today-row-main" onClick={() => onOpenDeal(deal)}>
+                    <button type="button" className="today-row-main" data-nav-row onClick={() => onOpenDeal(deal)}>
                       <strong>{deal.next}</strong>
                       <span>{deal.title}</span>
                     </button>

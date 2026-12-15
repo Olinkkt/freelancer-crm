@@ -133,6 +133,7 @@ export function ClientsView({
                 return (
                   <div
                     className="deals-list-row"
+                    data-nav-row
                     key={contact.id}
                     role="button"
                     tabIndex={0}

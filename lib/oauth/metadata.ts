@@ -1,4 +1,5 @@
-import { OAUTH_SCOPES, SUPPORTED_SCOPES, mcpResource, publicOrigin } from './config'
+import { publicOrigin } from '@/lib/public-origin'
+import { OAUTH_SCOPES, SUPPORTED_SCOPES, mcpResource } from './config'
 
 /** RFC 9728 protected resource metadata for /api/mcp */
 export function protectedResourceMetadata(req: Request) {

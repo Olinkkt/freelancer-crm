@@ -1,6 +1,6 @@
 'use server'
 
-import { checkIsAuthenticated } from '@/lib/auth/session'
+import { assertAuthenticated } from '@/lib/auth/session'
 import * as repo from '@/lib/db/repository'
 import {
   Deal,
@@ -24,13 +24,6 @@ import {
 } from '@/lib/validations'
 import { queueContactSync } from '@/lib/invoicer/sync'
 
-async function assertAuth() {
-  const isAuthed = await checkIsAuthenticated()
-  if (!isAuthed) {
-    throw new Error('Unauthorized: Please authenticate to access workspace')
-  }
-}
-
 /** Checks an action's input and reports the first problem in plain words */
 function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const result = schema.safeParse(input)
@@ -42,7 +35,7 @@ function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S>
 
 // 1. Fetch entire workspace
 export async function fetchWorkspaceData(): Promise<WorkspaceData> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.getWorkspaceData()
   } catch (err: any) {
@@ -52,7 +45,7 @@ export async function fetchWorkspaceData(): Promise<WorkspaceData> {
 
 // 2. Deals actions
 export async function createDealAction(dealData: Omit<Deal, 'id'>): Promise<Deal> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.createDeal(parseInput(DealActionSchema, dealData) as Omit<Deal, 'id'>)
   } catch (err: any) {
@@ -61,7 +54,7 @@ export async function createDealAction(dealData: Omit<Deal, 'id'>): Promise<Deal
 }
 
 export async function updateDealAction(deal: Deal): Promise<Deal> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const updated = await repo.updateDeal(parseInput(DealUpdateActionSchema, deal) as Deal)
     if (!updated) {
@@ -74,7 +67,7 @@ export async function updateDealAction(deal: Deal): Promise<Deal> {
 }
 
 export async function deleteDealAction(id: string): Promise<boolean> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const success = await repo.deleteDeal(parseInput(IdInput, id))
     if (!success) {
@@ -87,7 +80,7 @@ export async function deleteDealAction(id: string): Promise<boolean> {
 }
 
 export async function moveDealStageAction(dealId: string, stage: DealStage): Promise<Deal | null> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.moveDealStage(parseInput(IdInput, dealId), parseInput(DealStageSchema, stage))
   } catch (err: any) {
@@ -99,7 +92,7 @@ export async function updateDealChecklistAction(
   dealId: string,
   items: DeliverableItem[]
 ): Promise<Deal | null> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.setDealChecklist(parseInput(IdInput, dealId), parseInput(ChecklistSchema, items))
   } catch (err: any) {
@@ -109,7 +102,7 @@ export async function updateDealChecklistAction(
 
 // 3. Contacts actions
 export async function createContactAction(contactData: Omit<Contact, 'id'>): Promise<Contact> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const created = await repo.createContact(parseInput(ContactActionSchema, contactData))
     queueContactSync(created.id)
@@ -120,7 +113,7 @@ export async function createContactAction(contactData: Omit<Contact, 'id'>): Pro
 }
 
 export async function updateContactAction(contact: Contact): Promise<Contact> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const updated = await repo.updateContact(parseInput(ContactUpdateActionSchema, contact))
     if (!updated) {
@@ -134,7 +127,7 @@ export async function updateContactAction(contact: Contact): Promise<Contact> {
 }
 
 export async function deleteContactAction(id: string): Promise<boolean> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const success = await repo.deleteContact(parseInput(IdInput, id))
     if (!success) {
@@ -148,7 +141,7 @@ export async function deleteContactAction(id: string): Promise<boolean> {
 
 // 4. Follow-ups actions
 export async function toggleFollowUpAction(id: string): Promise<boolean> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.toggleFollowUp(parseInput(IdInput, id))
   } catch (err: any) {
@@ -157,7 +150,7 @@ export async function toggleFollowUpAction(id: string): Promise<boolean> {
 }
 
 export async function updateFollowUpAction(followUp: FollowUpItem): Promise<FollowUpItem> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     return await repo.updateFollowUp(parseInput(FollowUpActionSchema, followUp))
   } catch (err: any) {
@@ -166,7 +159,7 @@ export async function updateFollowUpAction(followUp: FollowUpItem): Promise<Foll
 }
 
 export async function deleteFollowUpAction(id: string): Promise<boolean> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const success = await repo.deleteFollowUp(parseInput(IdInput, id))
     if (!success) {

@@ -151,3 +151,8 @@ export async function clearOperatorSession(): Promise<void> {
     // Outside a request (tests, scripts)
   }
 }
+
+/** For server actions: throws unless the operator is signed in */
+export async function assertAuthenticated(): Promise<void> {
+  if (!(await checkIsAuthenticated())) throw new Error('Unauthorized: Please authenticate to access workspace')
+}

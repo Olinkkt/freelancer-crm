@@ -4,6 +4,8 @@
  * without code changes.
  */
 
+import { publicOrigin } from '@/lib/public-origin'
+
 const MCP_PATH = '/api/mcp'
 
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 // 1 hour
@@ -23,36 +25,6 @@ const CLAUDE_REDIRECT_URIS = [
   'https://claude.ai/api/mcp/auth_callback',
   'https://claude.com/api/mcp/auth_callback',
 ]
-
-function stripSlash(url: string) {
-  return url.replace(/\/+$/, '')
-}
-
-/**
- * The public origin of this CRM, e.g. https://crm.example.com.
- * Set PUBLIC_URL in production: without it the origin is taken from the
- * request (Host / X-Forwarded-* headers), which only a trusted reverse proxy
- * should be allowed to set.
- */
-export function publicOrigin(req?: Request): string {
-  const configured = process.env.PUBLIC_URL?.trim()
-  if (configured) {
-    try {
-      return new URL(stripSlash(configured)).origin
-    } catch {
-      // fall through to the request origin
-    }
-  }
-  if (req) {
-    const url = new URL(req.url)
-    const host = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || req.headers.get('host') || url.host
-    const proto =
-      req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ||
-      (host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : url.protocol.replace(':', ''))
-    return `${proto}://${host}`
-  }
-  return 'http://localhost:3000'
-}
 
 /** The resource identifier (RFC 8707 / RFC 9728): the MCP URL exactly as the user enters it */
 export const mcpResource = (req?: Request) => `${publicOrigin(req)}${MCP_PATH}`

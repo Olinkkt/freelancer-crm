@@ -1,6 +1,6 @@
 'use server'
 
-import { checkIsAuthenticated } from '@/lib/auth/session'
+import { assertAuthenticated } from '@/lib/auth/session'
 import {
   connectInvoicer,
   disconnectInvoicer,
@@ -10,14 +10,10 @@ import {
   type SyncSummary,
 } from '@/lib/invoicer/sync'
 
-async function assertAuth() {
-  if (!(await checkIsAuthenticated())) throw new Error('Unauthorized: Please authenticate to access workspace')
-}
-
 const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 
 export async function getInvoicerStatusAction(): Promise<InvoicerStatus> {
-  await assertAuth()
+  await assertAuthenticated()
   return getInvoicerStatus()
 }
 
@@ -26,7 +22,7 @@ export async function connectInvoicerAction(
   url: string,
   token: string
 ): Promise<{ ok: true; status: InvoicerStatus; summary: SyncSummary } | { ok: false; error: string }> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     await connectInvoicer(url, token)
     const summary = await syncAllContactsToInvoicer()
@@ -37,7 +33,7 @@ export async function connectInvoicerAction(
 }
 
 export async function syncInvoicerNowAction(): Promise<{ ok: true; status: InvoicerStatus; summary: SyncSummary } | { ok: false; error: string; status: InvoicerStatus }> {
-  await assertAuth()
+  await assertAuthenticated()
   try {
     const summary = await syncAllContactsToInvoicer()
     return { ok: true, status: await getInvoicerStatus(), summary }
@@ -47,7 +43,7 @@ export async function syncInvoicerNowAction(): Promise<{ ok: true; status: Invoi
 }
 
 export async function disconnectInvoicerAction(): Promise<InvoicerStatus> {
-  await assertAuth()
+  await assertAuthenticated()
   await disconnectInvoicer()
   return getInvoicerStatus()
 }

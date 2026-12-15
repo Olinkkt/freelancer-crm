@@ -194,11 +194,3 @@ export function buildOpenApiSpec(origin = 'http://localhost:3000') {
     },
   }
 }
-
-/** Origin of the incoming request, honouring reverse-proxy headers */
-export function requestOrigin(req: Request): string {
-  const url = new URL(req.url)
-  const host = req.headers.get('x-forwarded-host') || req.headers.get('host') || url.host
-  const proto = req.headers.get('x-forwarded-proto') || url.protocol.replace(':', '')
-  return `${proto}://${host}`
-}

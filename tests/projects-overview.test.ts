@@ -57,4 +57,12 @@ describe('Projects overview', () => {
     })
     assert.equal(buildProjects([d], now)[0].flag, 'invoice')
   })
+
+  it('shows an overdue invoice ahead of blocked cards', () => {
+    const d = deal({
+      deliverables: [{ id: '1', title: 'A', status: 'Pending', column: 'blocked' }],
+      invoices: [{ id: 'i', type: 'Final', label: 'Final', amount: 1, formattedAmount: '1', percentage: 50, status: 'Overdue' }],
+    })
+    assert.equal(buildProjects([d], now)[0].flag, 'invoice')
+  })
 })

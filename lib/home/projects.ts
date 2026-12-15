@@ -47,12 +47,12 @@ export function buildProjects(deals: Deal[], now = new Date()): ProjectRow[] {
 
     let flag: ProjectFlag = null
     let flagLabel = ''
-    if (blocked > 0) {
-      flag = 'blocked'
-      flagLabel = `${blocked} blocked`
-    } else if (overdueInvoices > 0) {
+    if (overdueInvoices > 0) {
       flag = 'invoice'
       flagLabel = 'Invoice overdue'
+    } else if (blocked > 0) {
+      flag = 'blocked'
+      flagLabel = `${blocked} blocked`
     } else if ((dueDiff !== null && dueDiff < 0) || (endDiff !== null && endDiff < 0)) {
       flag = 'late'
       flagLabel = 'Late'

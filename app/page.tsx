@@ -17,6 +17,7 @@ import {
   CommandPalette,
   PaletteActionType,
 } from '@/components/command-palette/command-palette'
+import { currentWork } from '@/lib/client-work'
 import { NotesModal } from '@/components/modals/notes-modal'
 import { ShortcutsModal } from '@/components/modals/shortcuts-modal'
 import { NewDealModal } from '@/components/modals/new-deal-modal'
@@ -378,9 +379,6 @@ export default function Page() {
     (sum, d) => sum + (d.rawAmount || parseMoneyInput(d.value)),
     0
   )
-  const getContactOpenDealsCount = (contact: Contact) =>
-    openDeals.filter((d) => d.contactId === contact.id).length
-
   const closingDeals = deals.filter((d) => d.stage === 'Proposal')
   const expectedCloseAmount = closingDeals.reduce(
     (sum, d) => sum + (d.rawAmount || parseMoneyInput(d.value)),
@@ -619,6 +617,7 @@ export default function Page() {
             <ClientsView
               contacts={contacts}
               openDeals={openDeals}
+              deals={deals}
               pipelineAmount={totalPipelineAmount}
               settings={currentSettings}
               search={contactSearch}
@@ -726,7 +725,7 @@ export default function Page() {
 
       <ContactPreviewModal
         contact={previewContact}
-        openDealsCount={previewContact ? getContactOpenDealsCount(previewContact) : 0}
+        work={previewContact ? currentWork(deals, previewContact.id) : []}
         onClose={() => setPreviewContact(null)}
       />
 

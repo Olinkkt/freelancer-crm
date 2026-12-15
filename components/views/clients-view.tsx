@@ -3,12 +3,14 @@
 import { CirclePlus, Edit3, Mail, Search, Trash2, UserPlus, Users } from 'lucide-react'
 import { formatMoney } from '@/lib/config'
 import { Contact, Deal, WorkspaceSettings } from '@/lib/crm-types'
+import { currentWork } from '@/lib/client-work'
 import { RowActionMenu } from '@/components/ui/row-action-menu'
 
 interface ClientsViewProps {
   contacts: Contact[]
   /** Deals in the CRM stages (Lead, Qualified, Proposal) */
   openDeals: Deal[]
+  deals: Deal[]
   pipelineAmount: number
   settings: WorkspaceSettings
   /** Search text; the ⌘K palette sets it when you pick a client */
@@ -21,9 +23,22 @@ interface ClientsViewProps {
   onDeleteClient: (id: string, name: string) => void
 }
 
+function CurrentWork({ deals }: { deals: Deal[] }) {
+  const [first, ...rest] = deals
+  if (!first) return <span className="text-[#8f99a8] text-[11px]">—</span>
+  const label = `${first.title} · ${first.stage}`
+  return (
+    <span className="flex gap-1.5 min-w-0" title={label}>
+      <span className="truncate">{label}</span>
+      {rest.length > 0 && <span className="text-[#8f99a8] shrink-0">+{rest.length}</span>}
+    </span>
+  )
+}
+
 export function ClientsView({
   contacts,
   openDeals,
+  deals,
   pipelineAmount,
   settings,
   search: contactSearch,
@@ -98,7 +113,7 @@ export function ClientsView({
           <div className="deals-list-head">
             <span>Client</span>
             <span>Phone</span>
-            <span>Open deals</span>
+            <span>Current work</span>
             <span>Email</span>
             <span />
           </div>
@@ -163,7 +178,7 @@ export function ClientsView({
                         <span className="text-[#8f99a8] text-[11px]">—</span>
                       )}
                     </div>
-                    <span className="cell-num">{getContactOpenDealsCount(contact)}</span>
+                    <CurrentWork deals={currentWork(deals, contact.id)} />
                     <div className="truncate">
                       {contact.email ? (
                         <a

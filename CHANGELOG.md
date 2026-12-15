@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: Clients shows each client's current project and stage instead of an open-deal count that read 0 for signed clients.
 - Fix: removed "Last touch" from clients, the palette and the CSV export. Nothing ever updated it.
 - Fix: the loading screen is light, so it no longer flashes dark on every load.
 - Fix: a new deal starts with an empty value instead of a prefilled 25 000.

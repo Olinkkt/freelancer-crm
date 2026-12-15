@@ -2,11 +2,12 @@
 
 import React, { useEffect } from 'react'
 import { X } from 'lucide-react'
-import { Contact } from '@/lib/crm-types'
+import { Contact, Deal } from '@/lib/crm-types'
 
 interface ContactPreviewModalProps {
   contact: Contact | null
-  openDealsCount: number
+  /** The client's unfinished deals */
+  work: Deal[]
   onClose: () => void
 }
 
@@ -19,7 +20,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-export function ContactPreviewModal({ contact, openDealsCount, onClose }: ContactPreviewModalProps) {
+export function ContactPreviewModal({ contact, work, onClose }: ContactPreviewModalProps) {
   useEffect(() => {
     if (!contact) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -80,7 +81,9 @@ export function ContactPreviewModal({ contact, openDealsCount, onClose }: Contac
               empty
             )}
           </Field>
-          <Field label="Open deals">{openDealsCount}</Field>
+          <Field label="Current work">
+            {work.length > 0 ? work.map((d) => <p key={d.id}>{d.title} · {d.stage}</p>) : empty}
+          </Field>
           <div className="col-span-2">
             <Field label="Notes">
               {contact.notes ? <p className="whitespace-pre-wrap">{contact.notes}</p> : empty}

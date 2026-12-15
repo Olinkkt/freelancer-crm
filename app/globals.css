@@ -696,7 +696,7 @@ button {
 
 .clients-list .deals-list-head,
 .clients-list .deals-list-row {
-  grid-template-columns: minmax(160px, 2fr) minmax(120px, 1.2fr) minmax(70px, 0.6fr) minmax(140px, 1.6fr) 34px;
+  grid-template-columns: minmax(160px, 2fr) minmax(120px, 1.2fr) minmax(160px, 1.8fr) minmax(140px, 1.6fr) 34px;
 }
 
 /* One style for every numeric cell (value, count, phone) */

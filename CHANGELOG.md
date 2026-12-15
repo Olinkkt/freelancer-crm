@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix: Home keeps the deal name and due date visible next to long actions (Today rows are two lines), and a long name no longer squashes the sidebar initial.
+- Fix: long Home lists open 50 rows at a time, and pipeline counts are pluralized.
+- Change: a project with both an overdue invoice and blocked tasks now shows "Invoice overdue".
 - Change: first-run setup asks only for name, email, currency and passcode. The locale follows the currency, and no role is filled in for you.
 - Style: the first-run setup wizard is light and matches the passcode screen.
 - Fix: a long deal name no longer cuts the next action or pushes Home off a phone screen, and Today shows due dates on phones.

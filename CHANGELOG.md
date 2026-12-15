@@ -9,6 +9,9 @@
 - Security: passcodes stored as unsalted SHA-256 by early versions are re-hashed with scrypt at the next login. If the database can't be read, the gate now stays closed instead of opening.
 - Fix: a backup keeps which deal each follow-up belongs to (it was dropped on export), and restore no longer writes an invalid follow-up tone.
 - Fix: a follow-up edit, delete or tick that fails to save is undone on screen, like every other change.
+- Fix: the notes modal could save one deal's pending notes onto another when the deal changed mid-save. The modal and the ⌘K scratchpad now share one autosave hook.
+- Fix: the calendar feed URL, API docs and `llms.txt` honour `PUBLIC_URL`, like OAuth.
+- Internal: one auth check for server actions, one public-origin helper, one client-address helper; orphaned schemas, exports, placeholder images and old planning notes removed.
 - Fix: the browser session cookie is URL-decoded before it is checked in route handlers, so the cookie fallback on `/api/v1` works.
 
 - Fix: `PUT /api/deals` and `PUT /api/contacts` with a partial body no longer blank the fields it leaves out.

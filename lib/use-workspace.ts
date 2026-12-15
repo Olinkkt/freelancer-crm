@@ -20,6 +20,7 @@ import {
   toggleFollowUpAction,
 } from '@/app/actions/crm'
 import { getAuthStatus, logoutOperator } from '@/app/actions/auth'
+import { fixture, readDataMode } from '@/lib/home/worst-case'
 
 type AddToast = (message: string, shortcut?: string, type?: ToastHUDItem['type']) => void
 
@@ -70,6 +71,18 @@ export function useWorkspace(addToast: AddToast) {
         )
         if (data.settings) {
           setCurrentSettings(data.settings)
+        }
+
+        // Dev only: ?data=… swaps in stress fixtures (see lib/home/worst-case.ts)
+        const mode = readDataMode()
+        if (mode) {
+          const fake = fixture(mode)
+          setDeals(fake.deals)
+          setContacts(fake.contacts)
+          setFollowUps(fake.followUps)
+          setCompletedFollowUps([])
+          const { operatorName } = fake
+          if (operatorName) setCurrentSettings((s) => ({ ...s, operatorName }))
         }
       }
     } catch (err) {

@@ -31,6 +31,7 @@ import { DealList } from '@/components/deals/deal-list'
 import { DealDetail } from '@/components/deals/deal-detail'
 import { TodayList } from '@/components/home/today-list'
 import { ProjectsOverview } from '@/components/home/projects-overview'
+import { DataToggle } from '@/components/dev/data-toggle'
 import { buildToday, buildUpcoming } from '@/lib/home/today'
 import { buildProjects } from '@/lib/home/projects'
 import { ToastHUD, ToastHUDItem } from '@/components/ui/toast-hud'
@@ -684,6 +685,8 @@ export default function Page() {
           )}
         </div>
       </main>
+
+      {process.env.NODE_ENV !== 'production' && <DataToggle />}
 
       {/* COMMAND PALETTE */}
       <CommandPalette

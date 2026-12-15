@@ -675,7 +675,11 @@ export default function Page() {
 
               <footer className="home-footer">
                 <button type="button" className="home-pipeline" onClick={() => setActiveView('Deals')}>
-                  {OPEN_DEAL_STAGES.map((stage) => `${deals.filter((d) => d.stage === stage).length} ${stage.toLowerCase()}`).join(' · ')}
+                  {OPEN_DEAL_STAGES.map((stage) => {
+                    const n = deals.filter((d) => d.stage === stage).length
+                    // "Qualified" is an adjective, so it has no plural
+                    return `${n} ${stage.toLowerCase()}${n === 1 || stage === 'Qualified' ? '' : 's'}`
+                  }).join(' · ')}
                 </button>
                 <button type="button" className="text-button" onClick={() => setIsNewDealOpen(true)}>
                   + New deal

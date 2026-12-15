@@ -439,6 +439,8 @@ button {
 }
 
 .followup-row time {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--color-slate-700);
   font-size: 11px;
 }
@@ -922,7 +924,7 @@ button {
 .today-waiting-toggle span:last-of-type { color: #8f99a8; font-size: 11px; }
 .today-waiting-toggle svg:last-child { margin-left: auto; }
 @media (max-width: 900px) {
-  .home-grid { grid-template-columns: 1fr; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Home: Today list */
@@ -978,13 +980,17 @@ button {
   text-overflow: ellipsis;
 }
 
+/* The action keeps its width; the deal name is what gets cut */
 .today-row-main strong {
+  flex-shrink: 0;
+  max-width: 100%;
   font-size: 13px;
   font-weight: 600;
   color: var(--color-ink-black);
 }
 
 .today-row-main span {
+  min-width: 0;
   font-size: 11px;
   color: var(--color-slate-600);
 }
@@ -1212,7 +1218,7 @@ button {
   .topbar { padding: 0 18px; }
   .content-wrap { padding: 28px 16px 45px; }
   .page-heading { align-items: flex-start; gap: 20px; flex-direction: column; }
-  .followup-row time { display: none; }
+  .followup-row:not(.today-row) time { display: none; }
 
   .home-footer button { min-height: 44px; }
 

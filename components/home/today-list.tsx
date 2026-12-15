@@ -5,6 +5,7 @@ import { Check, ChevronDown, Inbox, Edit3, Trash2 } from 'lucide-react'
 import { RowActionMenu } from '@/components/ui/row-action-menu'
 import { Deal, FollowUpItem } from '@/lib/crm-types'
 import { formatDue, normalizeDueDate } from '@/lib/due-date'
+import { useMore } from '@/components/home/use-more'
 
 import type { TodayGroups, TodayItem } from '@/lib/home/today'
 
@@ -29,13 +30,12 @@ export function TodayList({
   onDeleteFollowUp,
   onAddDeal,
 }: TodayListProps) {
-  const [showAll, setShowAll] = useState(false)
   const [showWaiting, setShowWaiting] = useState(false)
 
   // One flat list: due first (already urgency-sorted), then deals that need a next step.
   const actionable = [...groups.due, ...groups.needsYou]
-  const visible = showAll ? actionable : actionable.slice(0, TODAY_CAP)
-  const hidden = actionable.length - visible.length
+  const { visible, controls } = useMore(actionable, TODAY_CAP)
+  const waiting = useMore(groups.waiting, TODAY_CAP)
   const total = actionable.length + groups.waiting.length
   const upcomingShown = upcoming.slice(0, Math.max(3, TODAY_CAP - visible.length))
 
@@ -116,11 +116,7 @@ export function TodayList({
           ) : (
             <ul>{visible.map((item) => renderRow(item, groups.due.includes(item)))}</ul>
           )}
-          {(hidden > 0 || showAll) && actionable.length > TODAY_CAP && (
-            <button type="button" className="home-more" onClick={() => setShowAll((v) => !v)}>
-              {showAll ? 'Show less' : `+${hidden} more`}
-            </button>
-          )}
+          {controls}
 
           {upcomingShown.length > 0 && (
             <>
@@ -153,7 +149,12 @@ export function TodayList({
                 <span className="font-mono">{groups.waiting.length}</span>
                 <ChevronDown size={13} className={showWaiting ? 'rotate-180' : ''} />
               </button>
-              {showWaiting && <ul>{groups.waiting.map((item) => renderRow(item, false))}</ul>}
+              {showWaiting && (
+                <>
+                  <ul>{waiting.visible.map((item) => renderRow(item, false))}</ul>
+                  {waiting.controls}
+                </>
+              )}
             </div>
           )}
         </>

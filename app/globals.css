@@ -959,9 +959,8 @@ button {
 
 .today-row-main {
   display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 1px;
   flex: 1;
   min-width: 0;
   padding: 6px 0;
@@ -981,17 +980,13 @@ button {
   text-overflow: ellipsis;
 }
 
-/* The action keeps its width; the deal name is what gets cut */
 .today-row-main strong {
-  flex-shrink: 0;
-  max-width: 100%;
   font-size: 13px;
   font-weight: 600;
   color: var(--color-ink-black);
 }
 
 .today-row-main span {
-  min-width: 0;
   font-size: 11px;
   color: var(--color-slate-600);
 }
@@ -1078,7 +1073,13 @@ button {
 }
 
 .project-next {
+  display: flex;
+  gap: 4px;
   margin-top: 4px;
+}
+
+.project-main .project-due {
+  flex-shrink: 0;
 }
 
 .project-stage {

@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import { FolderKanban } from 'lucide-react'
 import { ACTIVE_PROJECT_STAGES, Deal } from '@/lib/crm-types'
 import { daysUntil, formatDue } from '@/lib/due-date'
+import { useMore } from '@/components/home/use-more'
 
 import type { ProjectRow } from '@/lib/home/projects'
 
@@ -23,9 +23,7 @@ function waitingFor(deal: Deal): string {
 }
 
 export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOverviewProps) {
-  const [showAll, setShowAll] = useState(false)
-  const visibleRows = showAll ? rows : rows.slice(0, PROJECTS_CAP)
-  const hidden = rows.length - visibleRows.length
+  const { visible, controls } = useMore(rows, PROJECTS_CAP)
   return (
     <section className="panel projects-panel" aria-label="Active projects">
       <div className="today-group-head">
@@ -45,15 +43,15 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
         </div>
       )}
       <ul>
-        {visibleRows.map((row) => {
+        {visible.map((row) => {
           const { deal } = row
           const pct = row.tasksTotal ? Math.round((row.tasksDone / row.tasksTotal) * 100) : 0
           return (
             <li key={deal.id} className="project-row">
               <button type="button" className="project-main" data-nav-row onClick={() => onOpenDeal(deal)}>
                 <span className="project-title">
-                  <strong>{deal.title}</strong>
-                  <em>{deal.contactName}</em>
+                  <strong title={deal.title}>{deal.title}</strong>
+                  <em title={deal.contactName}>{deal.contactName}</em>
                 </span>
                 <span className="project-next">
                   {deal.waiting
@@ -62,7 +60,10 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
                       ? null
                       : waitingFor(deal)
                     : deal.next
-                      ? `${deal.next}${row.due ? ` · ${formatDue(row.due)}` : ''}`
+                      ? <>
+                          <span title={deal.next}>{deal.next}</span>
+                          {row.due && <span className="project-due">· {formatDue(row.due)}</span>}
+                        </>
                       : 'No next action'}
                 </span>
               </button>
@@ -98,11 +99,7 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
           )
         })}
       </ul>
-      {rows.length > PROJECTS_CAP && (
-        <button type="button" className="home-more" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? 'Show less' : `+${hidden} more`}
-        </button>
-      )}
+      {controls}
     </section>
   )
 }

@@ -61,7 +61,7 @@ export function NewDealModal({
       } else {
         setTitle('')
         setClientName(initialClientName || '')
-        setValue(formatMoney(25000, settings))
+        setValue('')
         setStage('Lead')
         setNextAction(nextActionPresets('Lead')[0])
         setNextDueDate(getDateString(addDays(new Date(), 1)))
@@ -227,7 +227,7 @@ export function NewDealModal({
                 type="text"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder={formatMoney(25000, settings)}
+                placeholder={`e.g. ${formatMoney(25000, settings)}`}
                 className="w-full h-10 px-3 border border-[#e4e7ec] rounded-[10px] text-[13px] tabular-nums text-[#1c1d1f] placeholder:text-[#9fa1a7] focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15"
               />
             </div>

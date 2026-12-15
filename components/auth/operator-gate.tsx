@@ -92,7 +92,6 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
             ) : (
               <>
                 <span>Unlock</span>
-                <kbd aria-hidden className="px-2 py-0.5 rounded border border-white/20 font-mono text-[10px]">Enter</kbd>
               </>
             )}
           </button>

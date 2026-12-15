@@ -21,18 +21,6 @@ const CURRENCIES = [
   { code: 'CHF', symbol: 'CHF', label: 'CHF — Swiss Franc', locale: 'de-CH' },
 ]
 
-const LOCALES = [
-  { code: 'en-US', label: 'en-US — English (United States)' },
-  { code: 'en-GB', label: 'en-GB — English (United Kingdom)' },
-  { code: 'cs-CZ', label: 'cs-CZ — Čeština (Česká republika)' },
-  { code: 'sk-SK', label: 'sk-SK — Slovenčina (Slovensko)' },
-  { code: 'de-DE', label: 'de-DE — Deutsch (Deutschland)' },
-  { code: 'de-CH', label: 'de-CH — Deutsch (Schweiz)' },
-  { code: 'fr-FR', label: 'fr-FR — Français (France)' },
-  { code: 'es-ES', label: 'es-ES — Español (España)' },
-  { code: 'pl-PL', label: 'pl-PL — Polski (Polska)' },
-]
-
 // Same field and label styling as the passcode screen (operator-gate)
 const FIELD =
   'w-full h-10 px-3 bg-white border border-[#e4e7ec] rounded-[10px] text-base sm:text-[13px] text-[#1c1d1f] placeholder:text-[#9fa1a7] focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15 transition-[border-color,box-shadow]'
@@ -43,9 +31,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
   const defaultCurrency = CURRENCIES.find((c) => c.code === OPERATOR_CONFIG.currency) || CURRENCIES[0]
   const [operatorName, setOperatorName] = useState('')
   const [operatorEmail, setOperatorEmail] = useState('')
-  const [operatorRole, setOperatorRole] = useState('Full-Stack Engineer & Consultant')
   const [selectedCurrency, setSelectedCurrency] = useState(defaultCurrency)
-  const [selectedLocale, setSelectedLocale] = useState(defaultCurrency.locale || OPERATOR_CONFIG.locale)
   const [setupToken, setSetupToken] = useState('')
   const [passcode, setPasscode] = useState('')
   const [confirmPasscode, setConfirmPasscode] = useState('')
@@ -76,10 +62,9 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
       const res = await claimWorkspaceAction({
         operatorName: operatorName.trim(),
         operatorEmail: operatorEmail.trim(),
-        operatorRole: operatorRole.trim(),
         currency: selectedCurrency.code,
         currencySymbol: selectedCurrency.symbol,
-        locale: selectedLocale.trim(),
+        locale: selectedCurrency.locale,
         passcode: passcode.trim() || undefined,
         setupToken: setupToken.trim() || undefined,
       })
@@ -141,47 +126,18 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
           </div>
 
           <div>
-            <label htmlFor="setup-role" className={LABEL}>Role / title</label>
-            <input
-              id="setup-role"
-              type="text"
-              value={operatorRole}
-              onChange={(e) => setOperatorRole(e.target.value)}
-              placeholder="e.g. Freelance Brand Designer"
-              className={FIELD}
-            />
-          </div>
-
-          <div>
             <label htmlFor="setup-currency" className={LABEL}>Default currency *</label>
             <select
               id="setup-currency"
               value={selectedCurrency.code}
               onChange={(e) => {
                 const found = CURRENCIES.find((c) => c.code === e.target.value)
-                if (found) {
-                  setSelectedCurrency(found)
-                  setSelectedLocale(found.locale)
-                }
+                if (found) setSelectedCurrency(found)
               }}
               className={`${FIELD} cursor-pointer`}
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>{c.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="setup-locale" className={LABEL}>Locale (date and number format) *</label>
-            <select
-              id="setup-locale"
-              value={selectedLocale}
-              onChange={(e) => setSelectedLocale(e.target.value)}
-              className={`${FIELD} cursor-pointer`}
-            >
-              {LOCALES.map((l) => (
-                <option key={l.code} value={l.code}>{l.label}</option>
               ))}
             </select>
           </div>

@@ -113,9 +113,11 @@ export function SettingsView({
                         {settings.operatorEmail}
                       </span>
                       <div className="mt-2">
-                        <span className="inline-flex items-center text-[11px] font-medium text-[#2e3238] bg-[#f4f5f6] border border-[#e4e7ec] px-2.5 py-0.5 rounded-[7px]">
-                          {settings.operatorRole}
-                        </span>
+                        {settings.operatorRole && (
+                          <span className="inline-flex items-center text-[11px] font-medium text-[#2e3238] bg-[#f4f5f6] border border-[#e4e7ec] px-2.5 py-0.5 rounded-[7px]">
+                            {settings.operatorRole}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Change: first-run setup asks only for name, email, currency and passcode. The locale follows the currency, and no role is filled in for you.
 - Style: the first-run setup wizard is light and matches the passcode screen.
 - Fix: a long deal name no longer cuts the next action or pushes Home off a phone screen, and Today shows due dates on phones.
 - Fix: Clients shows each client's current project and stage instead of an open-deal count that read 0 for signed clients.

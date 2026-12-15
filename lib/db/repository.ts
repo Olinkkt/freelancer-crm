@@ -664,7 +664,7 @@ export async function claimWorkspace(params: {
         id: 'current',
         operator_name: params.operatorName.trim(),
         operator_email: params.operatorEmail.trim(),
-        operator_role: params.operatorRole?.trim() || 'Creative & Tech Operator',
+        operator_role: params.operatorRole?.trim() || '',
         currency: params.currency.trim(),
         currency_symbol: params.currencySymbol.trim(),
         locale: params.locale.trim(),
@@ -679,7 +679,7 @@ export async function claimWorkspace(params: {
   return {
     operatorName: params.operatorName.trim(),
     operatorEmail: params.operatorEmail.trim(),
-    operatorRole: params.operatorRole?.trim() || 'Creative & Tech Operator',
+    operatorRole: params.operatorRole?.trim() || '',
     currency: params.currency.trim(),
     currencySymbol: params.currencySymbol.trim(),
     locale: params.locale.trim(),

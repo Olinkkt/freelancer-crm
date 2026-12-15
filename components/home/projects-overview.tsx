@@ -57,7 +57,10 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
                 </span>
                 <span className="project-next">
                   {deal.waiting
-                    ? waitingFor(deal)
+                    ? // The flag pill already says it; only add how long.
+                      row.flag === 'waiting' && !deal.waitingSince
+                      ? null
+                      : waitingFor(deal)
                     : deal.next
                       ? `${deal.next}${row.due ? ` · ${formatDue(row.due)}` : ''}`
                       : 'No next action'}

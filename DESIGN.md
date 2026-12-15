@@ -232,7 +232,7 @@ A monochrome slate-and-ink palette with exactly one cobalt voice, plus three qui
 ### Status
 - **Amber** (`amber-ink` on `amber-wash`): "prospect" pills, `.warning` text, due-soon states. The GTD alert strip uses the calmer `alert-ink` on `alert-wash` with an `alert-border` hairline.
 - **Red** (`danger-ink` on `danger-wash`): overdue dots, blocked / unpaid invoice / late project flags, destructive actions.
-- **Green** (`success-ink`, `success-dot` with a `success-wash` halo): positive deltas and the "healthy" status dot. Used least of all.
+- **Green** (`success-ink`): positive deltas and completed states. Used least of all.
 
 ### Named Rules
 **The One Pen Rule.** Cobalt marks the one thing to look at: the focused field, today, the current stage, a link. If two cobalt things compete in one panel, one of them should be ink.

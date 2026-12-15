@@ -456,13 +456,6 @@ export default function Page() {
           />
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="health-dot" />
-          <div>
-            <strong>Workspace synced</strong>
-            <span>Last synced just now</span>
-          </div>
-        </div>
       </aside>
 
       {/* MOBILE NAV (sidebar is hidden below 760px) */}
@@ -670,7 +663,6 @@ export default function Page() {
                 <button type="button" className="text-button" onClick={() => setIsNewDealOpen(true)}>
                   + New deal
                 </button>
-                <span className="home-hint">⌘K</span>
               </footer>
             </>
           )}

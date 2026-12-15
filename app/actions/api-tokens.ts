@@ -3,6 +3,7 @@
 import { headers } from 'next/headers'
 import { checkIsAuthenticated } from '@/lib/auth/session'
 import { createApiToken, listApiTokens, revokeApiToken, type ApiScope, type ApiToken } from '@/lib/db/api-tokens'
+import { listOAuthGrants, revokeOAuthClient, type OAuthGrant } from '@/lib/db/oauth'
 import { sanitizeErrorMessage } from '@/lib/errors'
 
 async function assertAuth() {
@@ -43,5 +44,25 @@ export async function revokeApiTokenAction(id: string): Promise<boolean> {
     return await revokeApiToken(id)
   } catch (err) {
     throw new Error(sanitizeErrorMessage(err, 'Failed to revoke API token'))
+  }
+}
+
+/** Apps connected through OAuth (claude.ai custom connectors) */
+export async function listOAuthGrantsAction(): Promise<OAuthGrant[]> {
+  await assertAuth()
+  try {
+    return await listOAuthGrants()
+  } catch (err) {
+    throw new Error(sanitizeErrorMessage(err, 'Failed to list connected apps'))
+  }
+}
+
+export async function revokeOAuthClientAction(clientId: string): Promise<boolean> {
+  await assertAuth()
+  if (typeof clientId !== 'string' || !clientId) throw new Error('Client id is required')
+  try {
+    return await revokeOAuthClient(clientId)
+  } catch (err) {
+    throw new Error(sanitizeErrorMessage(err, 'Failed to disconnect app'))
   }
 }

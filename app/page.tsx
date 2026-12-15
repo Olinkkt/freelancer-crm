@@ -36,6 +36,7 @@ import { SetupWizard } from '@/components/auth/setup-wizard'
 import { ClientsView } from '@/components/views/clients-view'
 import { SettingsView } from '@/components/views/settings-view'
 import { useWorkspace } from '@/lib/use-workspace'
+import { safeReturnTo } from '@/lib/oauth/return-to'
 
 
 function NavItem({
@@ -150,6 +151,18 @@ export default function Page() {
     if (!currentSettings.isClaimed) return
     setGreeting(getDynamicGreeting(currentSettings.operatorName.trim().split(' ')[0]))
   }, [currentSettings])
+
+  // ?next=/oauth/authorize… (an app asking for OAuth access): once unlocked, go back to its consent page
+  useEffect(() => {
+    if (isLoading || !isSetupComplete || (authRequired && !isAuthenticated)) return
+    const target = safeReturnTo(new URL(window.location.href).searchParams.get('next'), window.location.origin)
+    if (!target) return
+    // If the server still sees no session it sends us straight back: go once, never loop
+    const key = 'crm:oauth-return'
+    if (sessionStorage.getItem(key) === target) return
+    sessionStorage.setItem(key, target)
+    window.location.replace(target)
+  }, [isLoading, isSetupComplete, authRequired, isAuthenticated])
 
   // ?settings=open deep link opens the settings modal
   useEffect(() => {

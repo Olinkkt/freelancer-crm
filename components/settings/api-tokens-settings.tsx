@@ -1,9 +1,16 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, KeyRound } from 'lucide-react'
-import { createApiTokenAction, listApiTokensAction, revokeApiTokenAction } from '@/app/actions/api-tokens'
+import { Check, Copy, KeyRound, Plug } from 'lucide-react'
+import {
+  createApiTokenAction,
+  listApiTokensAction,
+  listOAuthGrantsAction,
+  revokeApiTokenAction,
+  revokeOAuthClientAction,
+} from '@/app/actions/api-tokens'
 import type { ApiToken } from '@/lib/db/api-tokens'
+import type { OAuthGrant } from '@/lib/db/oauth'
 
 const CARD = 'bg-white border border-[#e4e7ec] rounded-xl shadow-[rgba(28,40,64,0.04)_0px_2px_4px_-1px]'
 
@@ -36,6 +43,7 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
 /** Settings → API: scoped tokens for agents, the REST API and MCP */
 export function ApiTokensSettings() {
   const [tokens, setTokens] = useState<ApiToken[]>([])
+  const [grants, setGrants] = useState<OAuthGrant[]>([])
   const [origin, setOrigin] = useState('http://localhost:3000')
   const [name, setName] = useState('')
   const [canWrite, setCanWrite] = useState(false)
@@ -45,9 +53,10 @@ export function ApiTokensSettings() {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await listApiTokensAction()
+      const [res, connected] = await Promise.all([listApiTokensAction(), listOAuthGrantsAction()])
       setTokens(res.tokens)
       setOrigin(res.origin)
+      setGrants(connected)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load tokens')
     }
@@ -82,6 +91,16 @@ export function ApiTokensSettings() {
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke token')
+    }
+  }
+
+  const disconnect = async (g: OAuthGrant) => {
+    if (!window.confirm(`Disconnect "${g.clientName}"? It loses access immediately and has to be connected again.`)) return
+    try {
+      await revokeOAuthClientAction(g.clientId)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to disconnect app')
     }
   }
 
@@ -191,6 +210,45 @@ export function ApiTokensSettings() {
           {revoked.length} revoked token{revoked.length === 1 ? '' : 's'}: {revoked.map((t) => t.name).join(', ')}
         </p>
       )}
+
+      <div>
+        <h4 className="text-[14px] font-semibold text-[#1c1d1f] tracking-tight">Connected apps</h4>
+        <p className="text-[12px] text-[#6f7988] mt-0.5 mb-3">
+          Apps you approved through OAuth, such as a claude.ai custom connector at{' '}
+          <code className="font-mono">{origin}/api/mcp</code>.
+        </p>
+        <div className={`${CARD} divide-y divide-[#e4e7ec]`}>
+          {grants.length === 0 && (
+            <div className="p-5 flex items-center gap-3 text-[13px] text-[#6f7988]">
+              <Plug size={16} /> No connected apps.
+            </div>
+          )}
+          {grants.map((g) => (
+            <div key={g.clientId} className="p-4 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-medium text-[#1c1d1f] truncate">{g.clientName}</span>
+                  <span
+                    className={`text-[11px] px-1.5 py-0.5 rounded border ${
+                      g.scopes.includes('write')
+                        ? 'text-[#266df0] border-[#d6e4fd] bg-[#f0f4fe]'
+                        : 'text-[#505967] border-[#e4e7ec] bg-[#f4f5f6]'
+                    }`}
+                  >
+                    {g.scopes.includes('write') ? 'Read & write' : 'Read only'}
+                  </span>
+                </div>
+                <p className="text-[12px] text-[#6f7988] mt-0.5">
+                  connected {formatWhen(g.connectedAt)} · last used {formatWhen(g.lastUsedAt)}
+                </p>
+              </div>
+              <button type="button" onClick={() => disconnect(g)} className="select-button text-[12px] py-1.5 px-3 shrink-0">
+                Disconnect
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

@@ -93,6 +93,8 @@ Go to the **Environment Variables** tab in your Coolify application and add:
 | `NEXT_TELEMETRY_DISABLED` | `1` | Disables telemetry pings |
 | `DATABASE_URL` | *(Optional, see Section 4)* | Connection string for database |
 | `AUTH_SECRET` | *(Random 32-char hex string)* | Secret for single-operator access gate |
+| `PUBLIC_URL` | `https://crm.example.com` | Public origin, used by OAuth for the claude.ai connector (see `docs/mcp.md`) |
+| `MCP_STATIC_TOKEN` | *(Optional, `openssl rand -hex 32`)* | Static bearer token for `/api/mcp` (Claude Code fallback) |
 
 ### Step 5: Health Check Configuration
 In the **Healthcheck** settings:

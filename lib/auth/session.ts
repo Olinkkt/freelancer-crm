@@ -119,21 +119,32 @@ export function verifyPassword(providedPassword: string): boolean {
 }
 
 /**
+ * One cookie from a raw Cookie header, URL-decoded. Next's cookies().set()
+ * encodes the value (":" becomes "%3A"), so the raw header must be decoded
+ * before the session signature can be checked.
+ */
+export function readRequestCookie(req: Request, name: string): string | undefined {
+  for (const part of (req.headers.get('cookie') ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=')
+    if (k !== name) continue
+    const raw = v.join('=')
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return raw
+    }
+  }
+  return undefined
+}
+
+/**
  * Browser operator session only (the signed cookie). Unlike checkIsAuthenticated,
  * this never accepts the raw passcode or AUTH_SECRET as a credential.
  */
 export async function hasOperatorSession(req: Request): Promise<boolean> {
   const effectiveSecret = await getEffectiveAuthSecret()
   if (!effectiveSecret) return true
-  const cookieHeader = req.headers.get('cookie')
-  if (!cookieHeader) return false
-  const parsed = Object.fromEntries(
-    cookieHeader.split(';').map((c) => {
-      const [k, ...v] = c.trim().split('=')
-      return [k, v.join('=')]
-    })
-  )
-  return verifySessionToken(parsed[COOKIE_NAME], effectiveSecret)
+  return verifySessionToken(readRequestCookie(req, COOKIE_NAME), effectiveSecret)
 }
 
 export async function checkIsAuthenticated(req?: Request): Promise<boolean> {
@@ -165,17 +176,8 @@ export async function checkIsAuthenticated(req?: Request): Promise<boolean> {
       return true
     }
 
-    const cookieHeader = req.headers.get('cookie')
-    if (cookieHeader) {
-      const parsedCookies = Object.fromEntries(
-        cookieHeader.split(';').map((c) => {
-          const [k, ...v] = c.trim().split('=')
-          return [k, v.join('=')]
-        })
-      )
-      if (verifySessionToken(parsedCookies[COOKIE_NAME], effectiveSecret)) {
-        return true
-      }
+    if (verifySessionToken(readRequestCookie(req, COOKIE_NAME), effectiveSecret)) {
+      return true
     }
   }
 

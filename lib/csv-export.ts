@@ -80,7 +80,6 @@ export function exportContactsCSV(contacts: Contact[]): void {
     { key: 'phone' as const, label: 'Phone' },
     { key: 'notes' as const, label: 'Notes' },
     { key: 'deals' as const, label: 'Deals Count' },
-    { key: 'lastTouch' as const, label: 'Last Touch' },
   ]
   const csv = generateCSV(contacts, headers)
   const dateStr = new Date().toISOString().split('T')[0]

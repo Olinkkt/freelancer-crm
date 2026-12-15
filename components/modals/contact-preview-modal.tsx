@@ -81,7 +81,6 @@ export function ContactPreviewModal({ contact, openDealsCount, onClose }: Contac
             )}
           </Field>
           <Field label="Open deals">{openDealsCount}</Field>
-          <Field label="Last touch">{contact.lastTouch || empty}</Field>
           <div className="col-span-2">
             <Field label="Notes">
               {contact.notes ? <p className="whitespace-pre-wrap">{contact.notes}</p> : empty}

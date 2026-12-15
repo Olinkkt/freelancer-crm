@@ -99,7 +99,6 @@ export function ClientsView({
             <span>Client</span>
             <span>Phone</span>
             <span>Open deals</span>
-            <span>Last touch</span>
             <span>Email</span>
             <span />
           </div>
@@ -165,7 +164,6 @@ export function ClientsView({
                       )}
                     </div>
                     <span className="cell-num">{getContactOpenDealsCount(contact)}</span>
-                    <span className="last-touch">{contact.lastTouch}</span>
                     <div className="truncate">
                       {contact.email ? (
                         <a

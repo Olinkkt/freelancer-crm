@@ -259,7 +259,6 @@ export function CommandPalette({
         category: 'Clients',
         title: contact.name,
         subtitle: [contact.email, contact.phone].filter(Boolean).join(' • '),
-        badge: contact.lastTouch,
         color: contact.color,
         icon: (
           <span className="w-5 h-5 rounded-[6px] flex items-center justify-center text-[10px] font-semibold bg-[#f0f2f5] text-[#232529] shrink-0">

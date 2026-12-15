@@ -562,7 +562,7 @@ button {
   font-size: 11px;
 }
 
-.last-touch, .next-action {
+.next-action {
   color: var(--color-slate-600);
 }
 
@@ -696,7 +696,7 @@ button {
 
 .clients-list .deals-list-head,
 .clients-list .deals-list-row {
-  grid-template-columns: minmax(160px, 2fr) minmax(120px, 1.2fr) minmax(70px, 0.6fr) minmax(80px, 0.8fr) minmax(140px, 1.6fr) 34px;
+  grid-template-columns: minmax(160px, 2fr) minmax(120px, 1.2fr) minmax(70px, 0.6fr) minmax(140px, 1.6fr) 34px;
 }
 
 /* One style for every numeric cell (value, count, phone) */
@@ -1204,8 +1204,8 @@ button {
   .deals-list-head > :nth-child(3), .deals-list-head > :nth-child(4),
   .deals-list-row > :nth-child(3), .deals-list-row > :nth-child(4) { display: none; }
   .clients-list .deals-list-head, .clients-list .deals-list-row { grid-template-columns: minmax(0, 1fr) 34px; }
-  .clients-list .deals-list-head > :nth-child(n+2):nth-child(-n+5),
-  .clients-list .deals-list-row > :nth-child(n+2):nth-child(-n+5) { display: none; }
+  .clients-list .deals-list-head > :nth-child(n+2):nth-child(-n+4),
+  .clients-list .deals-list-row > :nth-child(n+2):nth-child(-n+4) { display: none; }
   .top-actions { min-width: 0; }
   .topbar-search { min-width: 0; flex-shrink: 1; }
   .topbar-search .search-shortcut { display: none; }

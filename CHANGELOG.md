@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: removed "Last touch" from clients, the palette and the CSV export. Nothing ever updated it.
 - Fix: the loading screen is light, so it no longer flashes dark on every load.
 - Fix: a new deal starts with an empty value instead of a prefilled 25 000.
 - Fix: `j` / `k` move between rows on Home, Clients and Deals (`Enter` opens). The listed `Tab` shortcut started at the sidebar, not the first deal.

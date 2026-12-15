@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: the loading screen is light, so it no longer flashes dark on every load.
 - Fix: a new deal starts with an empty value instead of a prefilled 25 000.
 - Fix: `j` / `k` move between rows on Home, Clients and Deals (`Enter` opens). The listed `Tab` shortcut started at the sidebar, not the first deal.
 - Style: the passcode screen is light like the rest of the app and shows the F key logo. Home project rows no longer truncate on desktop, and the hardcoded "Last synced just now" note is gone.

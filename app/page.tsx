@@ -395,9 +395,9 @@ export default function Page() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-full bg-[#0d0f12] flex items-center justify-center">
+      <div className="min-h-screen w-full bg-[#f7f8fa] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-[#2563eb] border-t-transparent animate-spin" />
+          <div className="w-8 h-8 rounded-full border-2 border-[#266df0] border-t-transparent animate-spin" />
           <p className="text-xs text-[#8f99a8] font-mono">Initializing workspace...</p>
         </div>
       </div>

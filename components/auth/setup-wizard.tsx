@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Sparkles, ArrowRight, ShieldCheck, User, Mail, DollarSign, Lock, AlertCircle, Loader2, Globe } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import { claimWorkspaceAction } from '@/app/actions/auth'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { OPERATOR_CONFIG } from '@/lib/config'
@@ -32,6 +32,12 @@ const LOCALES = [
   { code: 'es-ES', label: 'es-ES — Español (España)' },
   { code: 'pl-PL', label: 'pl-PL — Polski (Polska)' },
 ]
+
+// Same field and label styling as the passcode screen (operator-gate)
+const FIELD =
+  'w-full h-10 px-3 bg-white border border-[#e4e7ec] rounded-[10px] text-base sm:text-[13px] text-[#1c1d1f] placeholder:text-[#9fa1a7] focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15 transition-[border-color,box-shadow]'
+const LABEL = 'block text-xs font-semibold text-[#1c1d1f] mb-2'
+const HINT = 'text-[11px] text-[#6f7988]'
 
 export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardProps) {
   const defaultCurrency = CURRENCIES.find((c) => c.code === OPERATOR_CONFIG.currency) || CURRENCIES[0]
@@ -91,221 +97,151 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#0d0f12] flex items-center justify-center p-4 selection:bg-[#266df0] selection:text-white">
+    <div className="min-h-screen w-full bg-[#f7f8fa] flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
-        {/* Header Branding */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[#1a1d24] border border-[#2e3440] text-[#3b82f6] shadow-lg mb-3">
-            <Sparkles size={22} strokeWidth={2.2} />
-          </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Claim Your Workspace
-          </h1>
-          <p className="text-xs text-[#8f99a8] mt-1 max-w-sm mx-auto">
-            Welcome to Freelancer CRM. Configure your operator profile and preferred currency to get started.
-          </p>
+        <div className="flex flex-col items-center text-center mb-6">
+          <img src="/icon.svg" alt="" width={48} height={48} className="mb-4" />
+          <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-[#1c1d1f]">Claim your workspace</h1>
+          <p className="text-[13px] text-[#6f7988] mt-1">Set up your profile, currency and passcode.</p>
         </div>
 
-        {/* Setup Card */}
-        <div className="bg-[#16181d] border border-[#282c37] rounded-2xl p-6 sm:p-8 shadow-2xl">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-[#3b1219] border border-[#671e2b] text-[#fca5a5] text-xs">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {/* Operator Name */}
-            <div>
-              <label className="block text-xs font-medium text-[#c5cdd8] mb-1.5">
-                Your Full Name *
-              </label>
-              <div className="relative">
-                <User size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={operatorName}
-                  onChange={(e) => setOperatorName(e.target.value)}
-                  placeholder="e.g. Alex Morgan"
-                  className="w-full h-10 pl-9 pr-3 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
-                />
-              </div>
+        <form onSubmit={handleSubmit} className="panel space-y-4">
+          {error && (
+            <div role="alert" className="flex items-center gap-2 p-2 rounded-lg bg-[#fdeceb] text-[#d92d20] text-xs">
+              <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
+              <span>{error}</span>
             </div>
+          )}
 
-            {/* Operator Email */}
-            <div>
-              <label className="block text-xs font-medium text-[#c5cdd8] mb-1.5">
-                Work Email *
-              </label>
-              <div className="relative">
-                <Mail size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                <input
-                  type="email"
-                  required
-                  value={operatorEmail}
-                  onChange={(e) => setOperatorEmail(e.target.value)}
-                  placeholder="alex@studio.design"
-                  className="w-full h-10 pl-9 pr-3 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
-                />
-              </div>
-            </div>
+          <div>
+            <label htmlFor="setup-name" className={LABEL}>Your full name *</label>
+            <input
+              id="setup-name"
+              type="text"
+              required
+              autoFocus
+              value={operatorName}
+              onChange={(e) => setOperatorName(e.target.value)}
+              placeholder="e.g. Alex Morgan"
+              className={FIELD}
+            />
+          </div>
 
-            {/* Operator Role */}
-            <div>
-              <label className="block text-xs font-medium text-[#c5cdd8] mb-1.5">
-                Role / Title
+          <div>
+            <label htmlFor="setup-email" className={LABEL}>Work email *</label>
+            <input
+              id="setup-email"
+              type="email"
+              required
+              value={operatorEmail}
+              onChange={(e) => setOperatorEmail(e.target.value)}
+              placeholder="alex@studio.design"
+              className={FIELD}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="setup-role" className={LABEL}>Role / title</label>
+            <input
+              id="setup-role"
+              type="text"
+              value={operatorRole}
+              onChange={(e) => setOperatorRole(e.target.value)}
+              placeholder="e.g. Freelance Brand Designer"
+              className={FIELD}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="setup-currency" className={LABEL}>Default currency *</label>
+            <select
+              id="setup-currency"
+              value={selectedCurrency.code}
+              onChange={(e) => {
+                const found = CURRENCIES.find((c) => c.code === e.target.value)
+                if (found) {
+                  setSelectedCurrency(found)
+                  setSelectedLocale(found.locale)
+                }
+              }}
+              className={`${FIELD} cursor-pointer`}
+            >
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="setup-locale" className={LABEL}>Locale (date and number format) *</label>
+            <select
+              id="setup-locale"
+              value={selectedLocale}
+              onChange={(e) => setSelectedLocale(e.target.value)}
+              className={`${FIELD} cursor-pointer`}
+            >
+              {LOCALES.map((l) => (
+                <option key={l.code} value={l.code}>{l.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {envAuthRequired && (
+            <div className="pt-4 border-t border-[#f0f1f3]">
+              <label htmlFor="setup-token" className="block text-xs font-semibold text-[#925807] mb-1">
+                Deployment setup key (AUTH_SECRET) *
               </label>
+              <p className={`${HINT} mb-2`}>This server is protected by AUTH_SECRET. Enter it to claim ownership.</p>
               <input
-                type="text"
-                value={operatorRole}
-                onChange={(e) => setOperatorRole(e.target.value)}
-                placeholder="e.g. Freelance Brand Designer"
-                className="w-full h-10 px-3 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
+                id="setup-token"
+                type="password"
+                required
+                value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                placeholder="Enter AUTH_SECRET"
+                className={FIELD}
               />
             </div>
+          )}
 
-            {/* Default Currency */}
-            <div>
-              <label className="block text-xs font-medium text-[#c5cdd8] mb-1.5">
-                Default Currency *
-              </label>
-              <div className="relative">
-                <DollarSign size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                <select
-                  value={selectedCurrency.code}
-                  onChange={(e) => {
-                    const found = CURRENCIES.find((c) => c.code === e.target.value)
-                    if (found) {
-                      setSelectedCurrency(found)
-                      setSelectedLocale(found.locale)
-                    }
-                  }}
-                  className="w-full h-10 pl-9 pr-8 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6] cursor-pointer appearance-none"
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code} className="bg-[#16181d] text-white">
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#636c7e] pointer-events-none text-xs">
-                  ▼
-                </div>
-              </div>
+          <div className="pt-4 border-t border-[#f0f1f3]">
+            <span className="block text-xs font-semibold text-[#1c1d1f] mb-1">Passcode</span>
+            <p className={`${HINT} mb-2`}>Optional. Leave blank to keep the workspace open.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="password"
+                aria-label="Set passcode"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Set passcode"
+                className={FIELD}
+              />
+              <input
+                type="password"
+                aria-label="Confirm passcode"
+                value={confirmPasscode}
+                onChange={(e) => setConfirmPasscode(e.target.value)}
+                placeholder="Confirm passcode"
+                className={FIELD}
+              />
             </div>
+          </div>
 
-            {/* Regional Locale */}
-            <div>
-              <label className="block text-xs font-medium text-[#c5cdd8] mb-1.5">
-                Locale (date & number format) *
-              </label>
-              <div className="relative">
-                <Globe size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                <select
-                  value={selectedLocale}
-                  onChange={(e) => setSelectedLocale(e.target.value)}
-                  className="w-full h-10 pl-9 pr-8 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6] cursor-pointer appearance-none"
-                >
-                  {LOCALES.map((l) => (
-                    <option key={l.code} value={l.code} className="bg-[#16181d] text-white">
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#636c7e] pointer-events-none text-xs">
-                  ▼
-                </div>
-              </div>
-              <p className="text-[11px] text-[#8f99a8] mt-1">
-                Controls how dates and thousands separators are formatted.
-              </p>
-            </div>
-
-            {/* Environment AUTH_SECRET Setup Key */}
-            {envAuthRequired && (
-              <div className="pt-2 border-t border-[#232731]">
-                <div className="mb-2">
-                  <span className="block text-xs font-semibold text-amber-400">
-                    Deployment Setup Key (AUTH_SECRET) *
-                  </span>
-                  <span className="text-[11px] text-[#8f99a8]">
-                    This server deployment is protected by an environment AUTH_SECRET. Please enter it to claim ownership.
-                  </span>
-                </div>
-                <div className="relative">
-                  <ShieldCheck size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-500" />
-                  <input
-                    type="password"
-                    required
-                    value={setupToken}
-                    onChange={(e) => setSetupToken(e.target.value)}
-                    placeholder="Enter AUTH_SECRET"
-                    className="w-full h-10 pl-8 pr-3 bg-[#0f1115] border border-amber-500/40 rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400"
-                  />
-                </div>
-              </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full h-10 flex items-center justify-center gap-2 px-4 bg-[#232529] hover:bg-[#101113] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-medium rounded-[10px] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#266df0]"
+          >
+            {loading ? (
+              <>
+                <Loader2 size={16} strokeWidth={1.5} className="animate-spin" />
+                <span>Setting up</span>
+              </>
+            ) : (
+              <span>Get started</span>
             )}
-
-            {/* Master Passcode */}
-            <div className="pt-2 border-t border-[#232731]">
-              <div className="mb-2">
-                <span className="block text-xs font-semibold text-white">
-                  Workspace Passcode Protection
-                </span>
-                <span className="text-[11px] text-[#8f99a8]">
-                  Optional: Set a master passcode to lock your CRM. Leave blank for open mode.
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="relative">
-                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                  <input
-                    type="password"
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                    placeholder="Set passcode"
-                    className="w-full h-10 pl-8 pr-3 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
-                  />
-                </div>
-                <div className="relative">
-                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#636c7e]" />
-                  <input
-                    type="password"
-                    value={confirmPasscode}
-                    onChange={(e) => setConfirmPasscode(e.target.value)}
-                    placeholder="Confirm passcode"
-                    className="w-full h-10 pl-8 pr-3 bg-[#0f1115] border border-[#282c37] rounded-lg text-sm text-white placeholder:text-[#525968] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-3">
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full h-10 bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-medium rounded-lg text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-md"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Setting up workspace...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Get Started</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
+          </button>
+        </form>
       </div>
     </div>
   )

@@ -20,7 +20,7 @@ Before proposing or building new features, please keep our core tenets in mind:
 ## 🛠️ Local Development Setup
 
 ### 1. Requirements
-- Node.js 20+
+- Node.js 26+
 - `pnpm` 10+ (`corepack enable` or `npm install -g pnpm`)
 
 ### 2. Clone & Install

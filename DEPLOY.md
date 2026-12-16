@@ -21,7 +21,7 @@ This application uses a **Unified Next.js Full-Stack Architecture**:
                           ▼
             ┌───────────────────────────┐
             │   Next.js Standalone App   │
-            │   (Node.js 20 Alpine)     │
+            │   (Node.js 26 slim)       │
             │   • Frontend UI (React 19)│
             │   • API Routes & Actions  │
             │   • Healthcheck: /api/health

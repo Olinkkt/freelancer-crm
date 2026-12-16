@@ -17,7 +17,7 @@ docker compose up -d
 
 Open <http://localhost:3000>. Data lives in a Docker volume (SQLite). First run walks you through a short setup wizard.
 
-Without Docker: `pnpm install && pnpm dev` (Node 20+, pnpm 10+).
+Without Docker: `pnpm install && pnpm dev` (Node 26+, pnpm 10+).
 
 ## What it does
 

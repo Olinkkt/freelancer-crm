@@ -1,10 +1,10 @@
 # Production Next.js Dockerfile for Coolify / Docker Deployment
 # Multi-stage build with Standalone Output & pnpm
 
-FROM node:20-slim AS base
+FROM node:26-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+RUN npm install -g pnpm@12.3.4
 
 # Stage 1: Install dependencies
 FROM base AS deps
@@ -26,7 +26,7 @@ ENV NODE_ENV=production
 RUN pnpm run build
 
 # Stage 3: Production runner, copy only necessary standalone artifacts
-FROM node:20-slim AS runner
+FROM node:26-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

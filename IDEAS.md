@@ -1,3 +1,5 @@
+> **Historical notes, not a roadmap.** Some ideas here (companies, a Kanban pipeline) were rejected. See the product rules in [CONTRIBUTING.md](./CONTRIBUTING.md).
+
 # Freelance CRM — Personal Operator Cockpit
 
 > **Strategic Scope:** This application is strictly an **internal personal cockpit for the solo freelancer / creative operator**. It is **not** a client-facing portal. Client-facing portals, magic links, and public client hubs belong to a downstream project that will integrate with and consume data from this CRM.

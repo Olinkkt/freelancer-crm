@@ -1,22 +1,10 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import {
-  CirclePlus,
-  LayoutDashboard,
-  Search,
-  Settings2,
-  Users,
-  WalletCards,
-} from 'lucide-react'
-import { getFormattedToday, getDynamicGreeting } from '@/lib/date-utils'
-import { parseMoneyInput, formatMoney, getOperatorInitials } from '@/lib/config'
-import { Deal, Contact, FollowUpItem, OPEN_DEAL_STAGES, isPmStage } from '@/lib/crm-types'
+import { useState, useEffect } from 'react'
+import { getDynamicGreeting } from '@/lib/date-utils'
+import { Deal, Contact, FollowUpItem, OPEN_DEAL_STAGES } from '@/lib/crm-types'
 import { useModKey } from '@/lib/use-mod-key'
-import {
-  CommandPalette,
-  PaletteActionType,
-} from '@/components/command-palette/command-palette'
+import { CommandPalette, PaletteActionType } from '@/components/command-palette/command-palette'
 import { currentWork } from '@/lib/client-work'
 import { NotesModal } from '@/components/modals/notes-modal'
 import { ShortcutsModal } from '@/components/modals/shortcuts-modal'
@@ -25,48 +13,24 @@ import { NewContactModal } from '@/components/modals/new-contact-modal'
 import { ContactPreviewModal } from '@/components/modals/contact-preview-modal'
 import { EditFollowUpModal } from '@/components/modals/edit-follow-up-modal'
 import { useShortcuts } from '@/lib/use-shortcuts'
-import { ShortcutId, bindingLabel, eventToStep, hasModifier } from '@/lib/shortcuts'
+import { useGlobalShortcuts } from '@/lib/use-global-shortcuts'
+import { useToasts } from '@/lib/use-toasts'
+import { bindingLabel } from '@/lib/shortcuts'
+import { pipelineAmount } from '@/lib/pipeline'
 import { EditSettingsModal } from '@/components/modals/edit-settings-modal'
-import { DealList } from '@/components/deals/deal-list'
 import { DealDetail } from '@/components/deals/deal-detail'
-import { TodayList } from '@/components/home/today-list'
-import { ProjectsOverview } from '@/components/home/projects-overview'
 import { DataToggle } from '@/components/dev/data-toggle'
-import { buildToday, buildUpcoming } from '@/lib/home/today'
-import { buildProjects } from '@/lib/home/projects'
-import { ToastHUD, ToastHUDItem } from '@/components/ui/toast-hud'
+import { ToastHUD } from '@/components/ui/toast-hud'
 import { OperatorGate } from '@/components/auth/operator-gate'
 import { SetupWizard } from '@/components/auth/setup-wizard'
+import { Sidebar } from '@/components/shell/sidebar'
+import { Topbar } from '@/components/shell/topbar'
 import { ClientsView } from '@/components/views/clients-view'
+import { DealsView } from '@/components/views/deals-view'
+import { HomeView } from '@/components/views/home-view'
 import { SettingsView } from '@/components/views/settings-view'
 import { useWorkspace } from '@/lib/use-workspace'
 import { safeReturnTo } from '@/lib/oauth/return-to'
-
-
-function NavItem({
-  icon: Icon,
-  label,
-  active = false,
-  badge,
-  onClick,
-}: {
-  icon: typeof LayoutDashboard
-  label: string
-  active?: boolean
-  badge?: string
-  onClick?: () => void
-}) {
-  return (
-    <button
-      className={`nav-item ${active ? 'active' : ''}`}
-      onClick={onClick}
-    >
-      <Icon size={17} strokeWidth={1.8} />
-      <span>{label}</span>
-      {badge && <span className="nav-badge">{badge}</span>}
-    </button>
-  )
-}
 
 export default function Page() {
   const modKey = useModKey()
@@ -77,13 +41,8 @@ export default function Page() {
   const [openDealId, setOpenDealId] = useState<string | null>(null)
   const [dealReturnView, setDealReturnView] = useState<string>('Deals')
 
-  // Dynamic Dashboard Date & Greeting
-  const [formattedToday, setFormattedToday] = useState<string>('')
   const [greeting, setGreeting] = useState<string>('')
 
-  useEffect(() => {
-    setFormattedToday(getFormattedToday())
-  }, [])
 
   /** Search text of the Clients view (set by the palette when you pick a client) */
   const [contactSearch, setContactSearch] = useState('')
@@ -104,23 +63,7 @@ export default function Page() {
   const [isEditSettingsOpen, setIsEditSettingsOpen] = useState(false)
   const [settingsModalInitialTab, setSettingsModalInitialTab] = useState<'profile' | 'calendar'>('profile')
 
-  // Floating Toasts / HUD
-  const [toasts, setToasts] = useState<ToastHUDItem[]>([])
-  const toastCounterRef = useRef(0)
-
-  const addToast = useCallback((message: string, shortcut?: string, type: ToastHUDItem['type'] = 'success') => {
-    toastCounterRef.current += 1
-    const rand = Math.random().toString(36).substring(2, 7)
-    const id = `toast-${Date.now()}-${toastCounterRef.current}-${rand}`
-    setToasts((prev) => [...prev.slice(-1), { id, message, shortcut, type }])
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
-    }, 2500)
-  }, [])
-
-  const dismissToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id))
-  }
+  const { toasts, addToast, dismissToast } = useToasts()
 
   const {
     deals,
@@ -178,142 +121,23 @@ export default function Page() {
     window.history.replaceState({}, '', url.pathname + url.search + url.hash)
   }, [])
 
-  // Two-key chord navigation state ("G" then another key)
-  const pendingChordRef = useRef<string | null>(null)
-  const chordTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-
-  // Global Keyboard Shortcuts Listener
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      const isInput =
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-
-      const step = eventToStep(e)
-      if (!step) return
-
-      // Palette toggle works anywhere, even inside fields
-      if (step === shortcuts.palette) {
-        e.preventDefault()
-        setIsPaletteOpen((prev) => !prev)
-        return
-      }
-
-      // Inside a field, only shortcuts with Ctrl/⌘/Alt may fire
-      if (isInput && !hasModifier(step)) return
-
-      // If any modal/drawer is open, handle ESC to close
-      const isBlockingModalOpen =
-        isPaletteOpen ||
-        notesDealId !== null ||
-        isShortcutsOpen ||
-        isNewDealOpen ||
-        isNewContactOpen
-
-      if (e.key === 'Escape') {
-        if (isPaletteOpen) setIsPaletteOpen(false)
-        if (isShortcutsOpen) setIsShortcutsOpen(false)
-        if (isNewDealOpen) setIsNewDealOpen(false)
-        if (isNewContactOpen) setIsNewContactOpen(false)
-        if (!isBlockingModalOpen && activeView === 'Deal') {
-          setOpenDealId(null)
-          setActiveView(dealReturnView)
-        }
-        return
-      }
-
-      // If a blocking modal is open, don't trigger global background hotkeys
-      if (isBlockingModalOpen) return
-
-      const actions: Partial<Record<ShortcutId, () => void>> = {
-        help: () => setIsShortcutsOpen(true),
-        newDeal: () => {
-          setIsNewDealOpen(true)
-          addToast('Quick Capture Deal', bindingLabel(shortcuts.newDeal, modKey))
-        },
-        newClient: () => {
-          setIsNewContactOpen(true)
-          addToast('Quick Capture Client', bindingLabel(shortcuts.newClient, modKey))
-        },
-        goHome: () => goTo('Home', 'goHome'),
-        goDeals: () => goTo('Deals', 'goDeals'),
-        goClients: () => goTo('Clients', 'goClients'),
-        goSettings: () => goTo('Settings', 'goSettings'),
-      }
-      const goTo = (view: string, id: ShortcutId) => {
-        setActiveView(view)
-        addToast(`Navigated to ${view}`, bindingLabel(shortcuts[id], modKey))
-      }
-      const ids = Object.keys(actions) as ShortcutId[]
-
-      // Second key of a chord
-      const first = pendingChordRef.current
-      if (first) {
-        if (chordTimeoutRef.current) clearTimeout(chordTimeoutRef.current)
-        pendingChordRef.current = null
-        const hit = ids.find((id) => shortcuts[id] === `${first} ${step}`)
-        if (hit) {
-          e.preventDefault()
-          actions[hit]?.()
-          return
-        }
-      }
-
-      // Single-key shortcut
-      const single = ids.find((id) => shortcuts[id] === step)
-      if (single) {
-        e.preventDefault()
-        actions[single]?.()
-        return
-      }
-
-      // j / k move between list rows; Enter opens the focused one natively
-      const rowModalOpen = previewContact !== null || editingFollowUp !== null || isEditSettingsOpen
-      if (!rowModalOpen && (step === 'j' || step === 'k')) {
-        const rows = [...document.querySelectorAll<HTMLElement>('[data-nav-row]:not(:disabled)')]
-        if (rows.length > 0) {
-          e.preventDefault()
-          const current = rows.indexOf(document.activeElement as HTMLElement)
-          const delta = step === 'j' ? 1 : -1
-          const next = current === -1 ? 0 : Math.min(Math.max(current + delta, 0), rows.length - 1)
-          rows[next].focus()
-          return
-        }
-      }
-
-      // First key of a chord
-      if (ids.some((id) => shortcuts[id].startsWith(`${step} `))) {
-        e.preventDefault()
-        pendingChordRef.current = step
-        if (chordTimeoutRef.current) clearTimeout(chordTimeoutRef.current)
-        chordTimeoutRef.current = setTimeout(() => {
-          pendingChordRef.current = null
-        }, 1200)
-      }
-    }
-
-    window.addEventListener('keydown', handleGlobalKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleGlobalKeyDown)
-      if (chordTimeoutRef.current) clearTimeout(chordTimeoutRef.current)
-    }
-  }, [
+  useGlobalShortcuts({
+    activeView,
+    dealReturnView,
     isPaletteOpen,
     notesDealId,
     isShortcutsOpen,
     isNewDealOpen,
     isNewContactOpen,
-    previewContact,
-    editingFollowUp,
-    isEditSettingsOpen,
+    isRowModalOpen: previewContact !== null || editingFollowUp !== null || isEditSettingsOpen,
+    setActiveView,
+    setOpenDealId,
+    setIsPaletteOpen,
+    setIsShortcutsOpen,
+    setIsNewDealOpen,
+    setIsNewContactOpen,
     addToast,
-    activeView,
-    dealReturnView,
-    shortcuts,
-    modKey,
-  ])
+  })
 
   // Clicking a deal opens its in-app subpage; Back / Esc returns to where you were
   const openDeal = (deal: Deal) => {
@@ -373,24 +197,8 @@ export default function Page() {
     }
   }
 
-  // Create Deal Handler
-  // Compute metrics
   const openDeals = deals.filter((d) => OPEN_DEAL_STAGES.includes(d.stage))
-  const totalPipelineAmount = openDeals.reduce(
-    (sum, d) => sum + (d.rawAmount || parseMoneyInput(d.value)),
-    0
-  )
-  const closingDeals = deals.filter((d) => d.stage === 'Proposal')
-  const expectedCloseAmount = closingDeals.reduce(
-    (sum, d) => sum + (d.rawAmount || parseMoneyInput(d.value)),
-    0
-  )
-  // Closed = contract signed, so every PM stage (Closed…Completed) counts as closed
-  const wonDealsCount = deals.filter((d) => isPmStage(d.stage)).length
-  const winRate = deals.length > 0 ? `${Math.round((wonDealsCount / deals.length) * 100)}%` : '0%'
 
-  const todayGroups = buildToday(deals, followUps, completedFollowUps)
-  const projectRows = buildProjects(deals)
 
   if (isLoading) {
     return (
@@ -434,104 +242,25 @@ export default function Page() {
 
   return (
     <div className="app-shell">
-      {/* SIDEBAR */}
-      <aside className="sidebar">
-
-        <div className="brand">
-          <span className="brand-mark">{currentSettings.operatorName.charAt(0) || 'S'}</span>
-          <span>{currentSettings.operatorName}</span>
-        </div>
-        <nav className="nav-group" aria-label="Primary navigation">
-          <p className="nav-label">Workspace</p>
-          <NavItem
-            icon={LayoutDashboard}
-            label="Home"
-            active={activeView === 'Home'}
-            onClick={() => setActiveView('Home')}
-          />
-          <NavItem
-            icon={Users}
-            label="Clients"
-            badge={String(contacts.length)}
-            active={activeView === 'Clients'}
-            onClick={() => setActiveView('Clients')}
-          />
-          <NavItem
-            icon={WalletCards}
-            label="Deals"
-            badge={String(deals.length)}
-            active={activeView === 'Deals'}
-            onClick={() => setActiveView('Deals')}
-          />
-          <p className="nav-label second">Manage</p>
-          <NavItem
-            icon={Settings2}
-            label="Settings"
-            active={activeView === 'Settings'}
-            onClick={() => setActiveView('Settings')}
-          />
-        </nav>
-
-      </aside>
-
-      {/* MOBILE NAV (sidebar is hidden below 760px) */}
-      <nav className="mobile-nav" aria-label="Primary navigation (mobile)">
-        {[
-          { label: 'Home', icon: LayoutDashboard },
-          { label: 'Clients', icon: Users },
-          { label: 'Deals', icon: WalletCards },
-          { label: 'Settings', icon: Settings2 },
-        ].map(({ label, icon: Icon }) => (
-          <button
-            key={label}
-            type="button"
-            className={activeView === label ? 'active' : ''}
-            aria-current={activeView === label ? 'page' : undefined}
-            onClick={() => setActiveView(label)}
-          >
-            <Icon size={19} strokeWidth={1.8} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      <Sidebar
+        operatorName={currentSettings.operatorName}
+        activeView={activeView}
+        clientCount={contacts.length}
+        dealCount={deals.length}
+        onNavigate={setActiveView}
+      />
 
       {/* MAIN CONTENT AREA */}
       <main className="main-content">
-        {/* TOPBAR */}
-        <header className="topbar">
-          <div className="breadcrumbs">
-            <span>Workspace</span>
-            <span>/</span>
-            {activeView === 'Deal' && openedDeal ? (
-              <>
-                <button type="button" onClick={closeDeal} className="cursor-pointer hover:text-[#1c1d1f]">
-                  {dealReturnView}
-                </button>
-                <span>/</span>
-                <strong className="truncate max-w-[40ch]">{openedDeal.title}</strong>
-              </>
-            ) : (
-              <strong>{activeView}</strong>
-            )}
-          </div>
-
-          <div className="top-actions">
-            <button
-              type="button"
-              onClick={() => setIsPaletteOpen(true)}
-              className="topbar-search"
-              title={`Search workspace (${bindingLabel(shortcuts.palette, modKey)})`}
-            >
-              <Search size={14} />
-              <span>Search workspace...</span>
-              <span className="search-shortcut">{bindingLabel(shortcuts.palette, modKey)}</span>
-            </button>
-
-            <button className="avatar" title={currentSettings.operatorName}>
-              {getOperatorInitials(currentSettings.operatorName)}
-            </button>
-          </div>
-        </header>
+        <Topbar
+          operatorName={currentSettings.operatorName}
+          activeView={activeView}
+          openedDealTitle={activeView === 'Deal' ? openedDeal?.title : undefined}
+          dealReturnView={dealReturnView}
+          searchKey={bindingLabel(shortcuts.palette, modKey)}
+          onBack={closeDeal}
+          onSearch={() => setIsPaletteOpen(true)}
+        />
 
         {/* VIEW CONTAINER */}
         <div className="content-wrap">
@@ -551,75 +280,26 @@ export default function Page() {
             />
           ) : activeView === 'Deals' ? (
             /* DEALS VIEW (list) */
-            <>
-              <section className="page-heading">
-                <div>
-                  <h1>Deals</h1>
-                  <p className="subcopy">
-                    Every deal in one list. Filter by stage, or change a deal’s stage from its row.
-                  </p>
-                </div>
-                {deals.length > 0 && (
-                  <button className="primary-button" onClick={() => setIsNewDealOpen(true)}>
-                    <CirclePlus size={17} />
-                    <span>New deal</span>
-                  </button>
-                )}
-              </section>
-
-              {/* Deal Metrics Summary */}
-              <section className="deal-summary">
-                <div>
-                  <span className="metric-label">Open deals</span>
-                  <strong>{openDeals.length}</strong>
-                  <small>In {OPEN_DEAL_STAGES.join(', ').replace(/, ([^,]*)$/, ' or $1')}</small>
-                </div>
-                <div>
-                  <span className="metric-label">Pipeline value</span>
-                  <strong className="tabular-nums">
-                    {formatMoney(totalPipelineAmount, currentSettings)}
-                  </strong>
-                  <small>
-                    {deals.length === 0 ? 'No active pipeline' : `Across ${deals.length} deal${deals.length === 1 ? '' : 's'} in total`}
-                  </small>
-                </div>
-                <div>
-                  <span className="metric-label">Expected close</span>
-                  <strong className="tabular-nums">
-                    {formatMoney(expectedCloseAmount, currentSettings)}
-                  </strong>
-                  <small>
-                    {closingDeals.length} deal{closingDeals.length === 1 ? '' : 's'} closing soon
-                  </small>
-                </div>
-                <div>
-                  <span className="metric-label">Close rate</span>
-                  <strong>{winRate}</strong>
-                  <small>Closed / total</small>
-                </div>
-              </section>
-
-              <DealList
-                deals={deals}
-                settings={currentSettings}
-                onOpenDeal={openDeal}
-                onEditDeal={(deal) => {
-                  setEditingDeal(deal)
-                  setIsNewDealOpen(true)
-                }}
-                onAddDealClick={() => setIsNewDealOpen(true)}
-                onMoveDealStage={handleMoveDealStage}
-                onDeleteDeal={handleDeleteDeal}
-                onOpenNotes={openDealNotes}
-              />
-            </>
+            <DealsView
+              deals={deals}
+              settings={currentSettings}
+              onNewDeal={() => setIsNewDealOpen(true)}
+              onOpenDeal={openDeal}
+              onEditDeal={(deal) => {
+                setEditingDeal(deal)
+                setIsNewDealOpen(true)
+              }}
+              onMoveDealStage={handleMoveDealStage}
+              onDeleteDeal={handleDeleteDeal}
+              onOpenNotes={openDealNotes}
+            />
           ) : activeView === 'Clients' ? (
             /* CLIENTS VIEW */
             <ClientsView
               contacts={contacts}
               openDeals={openDeals}
               deals={deals}
-              pipelineAmount={totalPipelineAmount}
+              pipelineAmount={pipelineAmount(openDeals)}
               settings={currentSettings}
               search={contactSearch}
               onSearchChange={setContactSearch}
@@ -654,38 +334,18 @@ export default function Page() {
 
           ) : (
             /* HOME VIEW: Today */
-            <>
-              <section className="home-heading">
-                <h1 suppressHydrationWarning>{greeting}</h1>
-                <p className="eyebrow" suppressHydrationWarning>{formattedToday || getFormattedToday()}</p>
-              </section>
-
-              <div className="home-grid">
-                <TodayList
-                  groups={todayGroups}
-                  onOpenDeal={openDeal}
-                  onToggleFollowUp={toggleFollowUp}
-                  onEditFollowUp={setEditingFollowUp}
-                  onDeleteFollowUp={handleDeleteFollowUp}
-                  onAddDeal={() => setIsNewDealOpen(true)}
-                  upcoming={buildUpcoming(deals)}
-                />
-                <ProjectsOverview rows={projectRows} onOpenDeal={openDeal} onAddDeal={() => setIsNewDealOpen(true)} />
-              </div>
-
-              <footer className="home-footer">
-                <button type="button" className="home-pipeline" onClick={() => setActiveView('Deals')}>
-                  {OPEN_DEAL_STAGES.map((stage) => {
-                    const n = deals.filter((d) => d.stage === stage).length
-                    // "Qualified" is an adjective, so it has no plural
-                    return `${n} ${stage.toLowerCase()}${n === 1 || stage === 'Qualified' ? '' : 's'}`
-                  }).join(' · ')}
-                </button>
-                <button type="button" className="text-button" onClick={() => setIsNewDealOpen(true)}>
-                  + New deal
-                </button>
-              </footer>
-            </>
+            <HomeView
+              greeting={greeting}
+              deals={deals}
+              followUps={followUps}
+              completedFollowUps={completedFollowUps}
+              onOpenDeal={openDeal}
+              onToggleFollowUp={toggleFollowUp}
+              onEditFollowUp={setEditingFollowUp}
+              onDeleteFollowUp={handleDeleteFollowUp}
+              onNewDeal={() => setIsNewDealOpen(true)}
+              onShowDeals={() => setActiveView('Deals')}
+            />
           )}
         </div>
       </main>

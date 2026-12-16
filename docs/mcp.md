@@ -155,4 +155,4 @@ Every write tool takes `dryRun: true`: it validates and returns the would-be res
 
 ## How it works
 
-`/api/mcp` is stateless: each request builds a server bound to the caller's token (`lib/mcp/server.ts`). Tools are generated from the same operation list as the REST API (`lib/api/operations.ts`), so validation, scopes, dry run and the audit log behave the same in both. The stdio package holds no logic; it forwards every request to `/api/mcp`.
+`/api/mcp` is stateless: each request builds a server bound to the caller's token (`lib/mcp/server.ts`). Tools are generated from the same operation list as the REST API (`lib/api/operations/`), so validation, scopes, dry run and the audit log behave the same in both. The stdio package holds no logic; it forwards every request to `/api/mcp`.

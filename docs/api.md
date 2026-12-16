@@ -110,4 +110,4 @@ curl -X PATCH $CRM/deals/$DEAL/invoices/$INVOICE -H "Authorization: Bearer $TOKE
 
 ## For contributors
 
-Operations are defined once in `lib/api/operations.ts`. REST routing (`lib/api/rest.ts`), the OpenAPI spec (`lib/api/openapi.ts`), `llms-full.txt` and MCP tools (`lib/mcp/server.ts`) are generated from that list. To add an endpoint, add an operation; `tests/openapi.test.ts` fails if the spec and router drift.
+Operations are defined once in `lib/api/operations/`. REST routing (`lib/api/rest.ts`), the OpenAPI spec (`lib/api/openapi.ts`), `llms-full.txt` and MCP tools (`lib/mcp/server.ts`) are generated from that list. To add an endpoint, add an operation; `tests/openapi.test.ts` fails if the spec and router drift.

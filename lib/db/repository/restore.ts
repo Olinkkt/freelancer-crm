@@ -1,0 +1,126 @@
+import { db } from '../client'
+import { ensureDbInitialized } from '../init'
+import { Deal, Contact, FollowUpItem, WorkspaceSettings } from '@/lib/crm-types'
+import { resolveDealClient } from './shared'
+import { updateWorkspaceSettings } from './settings'
+
+// -------------------------------------------------------------
+// WORKSPACE RESTORE / IMPORT
+// -------------------------------------------------------------
+export async function restoreWorkspaceData(snapshot: {
+  deals?: Deal[]
+  contacts?: Contact[]
+  followUps?: FollowUpItem[]
+  settings?: WorkspaceSettings
+}): Promise<{
+  dealsCount: number
+  contactsCount: number
+  followUpsCount: number
+}> {
+  await ensureDbInitialized()
+
+  const totalItems =
+    (snapshot.contacts?.length ?? 0) + (snapshot.deals?.length ?? 0) + (snapshot.followUps?.length ?? 0)
+
+  if (totalItems === 0) {
+    throw new Error('Cannot restore an empty backup: snapshot contains no data.')
+  }
+
+  const now = new Date().toISOString()
+
+  const result = await db.transaction().execute(async (trx) => {
+    // 1. Wipe existing tables cleanly inside transaction
+    await trx.deleteFrom('follow_ups').execute()
+    await trx.deleteFrom('deals').execute()
+    await trx.deleteFrom('contacts').execute()
+
+    // 2. Insert contacts
+    if (snapshot.contacts && snapshot.contacts.length > 0) {
+      for (const ct of snapshot.contacts) {
+        await trx
+          .insertInto('contacts')
+          .values({
+            id: ct.id,
+            name: ct.name,
+            email: ct.email || '',
+            phone: ct.phone ?? null,
+            notes: ct.notes ?? null,
+            deals: ct.deals || 0,
+            last_touch: ct.lastTouch || 'Today',
+            color: ct.color || 'blue',
+            created_at: now,
+            updated_at: now,
+          })
+          .execute()
+      }
+    }
+
+    // 3. Insert deals
+    if (snapshot.deals && snapshot.deals.length > 0) {
+      for (const d of snapshot.deals) {
+        const client = await resolveDealClient(trx, d)
+        await trx
+          .insertInto('deals')
+          .values({
+            id: d.id,
+            title: d.title,
+            value: d.value,
+            raw_amount: d.rawAmount ?? 0,
+            stage: d.stage,
+            next: d.next,
+            next_due_date: d.nextDueDate ?? null,
+            waiting: d.waiting ? 1 : 0,
+            waiting_since: d.waiting ? (d.waitingSince ?? now) : null,
+            color: d.color ?? 'blue',
+            contact_id: client.id,
+            contact_name: client.name,
+            contact_email: client.email || null,
+            notes: d.notes ?? null,
+            start_date: d.startDate ?? null,
+            end_date: d.endDate ?? null,
+            deliverables: d.deliverables ? JSON.stringify(d.deliverables) : null,
+            invoices: d.invoices ? JSON.stringify(d.invoices) : null,
+            // Keep the original timestamps: deals are listed newest first by created_at
+            created_at: d.createdAt || now,
+            updated_at: d.updatedAt || d.createdAt || now,
+          })
+          .execute()
+      }
+    }
+
+    // 4. Insert follow_ups
+    if (snapshot.followUps && snapshot.followUps.length > 0) {
+      for (const f of snapshot.followUps) {
+        await trx
+          .insertInto('follow_ups')
+          .values({
+            id: f.id,
+            deal_id: f.dealId ?? null,
+            day: f.day || 'Today',
+            company: f.company,
+            action: f.action,
+            time: f.time,
+            tone: f.tone === 'urgent' ? 'urgent' : 'normal',
+            completed: f.completed ? 1 : 0,
+            created_at: now,
+          })
+          .execute()
+      }
+    }
+
+    return {
+      dealsCount: snapshot.deals?.length || 0,
+      contactsCount: snapshot.contacts?.length || 0,
+      followUpsCount: snapshot.followUps?.length || 0,
+    }
+  })
+
+  // Settings go through the global `db`, so they must run after the transaction
+  // commits. Inside it they wait for the write lock the transaction holds and
+  // deadlock the only connection.
+  if (snapshot.settings) {
+    await updateWorkspaceSettings(snapshot.settings)
+  }
+
+  return result
+}

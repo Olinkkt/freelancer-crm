@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking:** running without Docker needs Node 26. The Docker image is now `node:26-slim`.
+
 - Fix: Home keeps the deal name and due date visible next to long actions (Today rows are two lines), and a long name no longer squashes the sidebar initial.
 - Fix: long Home lists open 50 rows at a time, and pipeline counts are pluralized.
 - Change: a project with both an overdue invoice and blocked tasks now shows "Invoice overdue".

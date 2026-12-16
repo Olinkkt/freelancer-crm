@@ -7,7 +7,6 @@ import { ShortcutId, bindingLabel, eventToStep, hasModifier } from '@/lib/shortc
 
 interface Options {
   activeView: string
-  dealReturnView: string
   isPaletteOpen: boolean
   notesDealId: string | null
   isShortcutsOpen: boolean
@@ -15,8 +14,8 @@ interface Options {
   isNewContactOpen: boolean
   /** A modal opened from a list row is up, so j / k must not move the list behind it */
   isRowModalOpen: boolean
-  setActiveView: (view: string) => void
-  setOpenDealId: (id: string | null) => void
+  navigate: (view: string) => void
+  closeDeal: () => void
   setIsPaletteOpen: Dispatch<SetStateAction<boolean>>
   setIsShortcutsOpen: (open: boolean) => void
   setIsNewDealOpen: (open: boolean) => void
@@ -27,15 +26,14 @@ interface Options {
 /** Global keyboard shortcuts, including two-key chords and j / k row movement */
 export function useGlobalShortcuts({
   activeView,
-  dealReturnView,
   isPaletteOpen,
   notesDealId,
   isShortcutsOpen,
   isNewDealOpen,
   isNewContactOpen,
   isRowModalOpen,
-  setActiveView,
-  setOpenDealId,
+  navigate,
+  closeDeal,
   setIsPaletteOpen,
   setIsShortcutsOpen,
   setIsNewDealOpen,
@@ -85,8 +83,7 @@ export function useGlobalShortcuts({
         if (isNewDealOpen) setIsNewDealOpen(false)
         if (isNewContactOpen) setIsNewContactOpen(false)
         if (!isBlockingModalOpen && activeView === 'Deal') {
-          setOpenDealId(null)
-          setActiveView(dealReturnView)
+          closeDeal()
         }
         return
       }
@@ -110,7 +107,7 @@ export function useGlobalShortcuts({
         goSettings: () => goTo('Settings', 'goSettings'),
       }
       const goTo = (view: string, id: ShortcutId) => {
-        setActiveView(view)
+        navigate(view)
         addToast(`Navigated to ${view}`, bindingLabel(shortcuts[id], modKey))
       }
       const ids = Object.keys(actions) as ShortcutId[]
@@ -174,7 +171,8 @@ export function useGlobalShortcuts({
     isRowModalOpen,
     addToast,
     activeView,
-    dealReturnView,
+    navigate,
+    closeDeal,
     shortcuts,
     modKey,
   ])

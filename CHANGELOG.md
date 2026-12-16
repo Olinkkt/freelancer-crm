@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Feature: each view and deal has its own URL (`#/deals`, `#/deals/<id>`), so the browser's Back button and bookmarks work.
+- Feature: deals in the client preview are clickable.
+- Fix: deleting a deal asks for confirmation.
+- Fix: plainer wording for the new deal and client toasts and the name field.
 - Fix: the Docker Compose healthcheck called `wget`, which the image doesn't have, so the container never reported healthy.
 - **Breaking:** running without Docker needs Node 26. The Docker image is now `node:26-slim`.
 

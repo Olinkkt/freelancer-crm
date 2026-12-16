@@ -13,6 +13,7 @@ import { NewContactModal } from '@/components/modals/new-contact-modal'
 import { ContactPreviewModal } from '@/components/modals/contact-preview-modal'
 import { EditFollowUpModal } from '@/components/modals/edit-follow-up-modal'
 import { useShortcuts } from '@/lib/use-shortcuts'
+import { useViewRoute } from '@/lib/use-view-route'
 import { useGlobalShortcuts } from '@/lib/use-global-shortcuts'
 import { useToasts } from '@/lib/use-toasts'
 import { bindingLabel } from '@/lib/shortcuts'
@@ -35,11 +36,7 @@ import { safeReturnTo } from '@/lib/oauth/return-to'
 export default function Page() {
   const modKey = useModKey()
   const shortcuts = useShortcuts()
-  // Navigation & View State
-  const [activeView, setActiveView] = useState<string>('Home')
-  /** Deal shown in the 'Deal' view, and the view Back returns to */
-  const [openDealId, setOpenDealId] = useState<string | null>(null)
-  const [dealReturnView, setDealReturnView] = useState<string>('Deals')
+  const { activeView, openDealId, dealReturnView, navigate, openDeal: openDealRoute, closeDeal } = useViewRoute()
 
   const [greeting, setGreeting] = useState<string>('')
 
@@ -71,6 +68,7 @@ export default function Page() {
     followUps,
     completedFollowUps,
     isLoading,
+    hasData,
     authRequired,
     isAuthenticated,
     setIsAuthenticated,
@@ -123,15 +121,14 @@ export default function Page() {
 
   useGlobalShortcuts({
     activeView,
-    dealReturnView,
     isPaletteOpen,
     notesDealId,
     isShortcutsOpen,
     isNewDealOpen,
     isNewContactOpen,
     isRowModalOpen: previewContact !== null || editingFollowUp !== null || isEditSettingsOpen,
-    setActiveView,
-    setOpenDealId,
+    navigate,
+    closeDeal,
     setIsPaletteOpen,
     setIsShortcutsOpen,
     setIsNewDealOpen,
@@ -140,21 +137,13 @@ export default function Page() {
   })
 
   // Clicking a deal opens its in-app subpage; Back / Esc returns to where you were
-  const openDeal = (deal: Deal) => {
-    setOpenDealId(deal.id)
-    if (activeView !== 'Deal') setDealReturnView(activeView)
-    setActiveView('Deal')
-  }
-  const closeDeal = () => {
-    setOpenDealId(null)
-    setActiveView(dealReturnView)
-  }
+  const openDeal = (deal: Deal) => openDealRoute(deal.id)
   const openedDeal = openDealId ? deals.find((d) => d.id === openDealId) ?? null : null
 
-  // The open deal was deleted (here or from the palette): go back
+  // The open deal is gone (deleted, or an old link). Wait for the data before deciding.
   useEffect(() => {
-    if (activeView === 'Deal' && !openedDeal) setActiveView(dealReturnView)
-  }, [activeView, openedDeal, dealReturnView])
+    if (hasData && activeView === 'Deal' && !openedDeal) navigate(dealReturnView, 'replace')
+  }, [hasData, activeView, openedDeal, dealReturnView, navigate])
 
   // Deal notes open in their own light modal
   const openDealNotes = (deal: Deal) => setNotesDealId(deal.id)
@@ -164,7 +153,7 @@ export default function Page() {
     switch (actionType) {
       case 'navigate':
         if (typeof payload === 'string') {
-          setActiveView(payload)
+          navigate(payload)
           addToast(`Navigated to ${payload}`)
         }
         break
@@ -183,7 +172,7 @@ export default function Page() {
         }
         break
       case 'open_contact':
-        setActiveView('Clients')
+        navigate('Clients')
         if (payload?.name) setContactSearch(payload.name)
         break
       case 'open_deal_notes':
@@ -247,7 +236,7 @@ export default function Page() {
         activeView={activeView}
         clientCount={contacts.length}
         dealCount={deals.length}
-        onNavigate={setActiveView}
+        onNavigate={navigate}
       />
 
       {/* MAIN CONTENT AREA */}
@@ -344,7 +333,7 @@ export default function Page() {
               onEditFollowUp={setEditingFollowUp}
               onDeleteFollowUp={handleDeleteFollowUp}
               onNewDeal={() => setIsNewDealOpen(true)}
-              onShowDeals={() => setActiveView('Deals')}
+              onShowDeals={() => navigate('Deals')}
             />
           )}
         </div>

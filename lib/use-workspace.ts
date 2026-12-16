@@ -37,6 +37,8 @@ export function useWorkspace(addToast: AddToast) {
 
   // Auth & Backend Loading State
   const [isLoading, setIsLoading] = useState(true)
+  /** True once deals and clients have arrived at least once */
+  const [hasData, setHasData] = useState(false)
   const [authRequired, setAuthRequired] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(true)
   const [isSetupComplete, setIsSetupComplete] = useState(true)
@@ -84,6 +86,7 @@ export function useWorkspace(addToast: AddToast) {
           const { operatorName } = fake
           if (operatorName) setCurrentSettings((s) => ({ ...s, operatorName }))
         }
+        setHasData(true)
       }
     } catch (err) {
       console.error('Failed to load workspace data:', err)
@@ -299,6 +302,7 @@ export function useWorkspace(addToast: AddToast) {
     followUps,
     completedFollowUps,
     isLoading,
+    hasData,
     authRequired,
     isAuthenticated,
     setIsAuthenticated,

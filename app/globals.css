@@ -244,7 +244,7 @@ button {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-buttons);
-  transition: all 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 140ms var(--ease-out-strong);
 }
 
 .more-button:hover {
@@ -317,7 +317,7 @@ button {
   font-size: 13px;
   font-weight: 500;
   box-shadow: 0 1px 3px rgba(28, 40, 64, 0.08);
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 140ms var(--ease-out-strong);
 }
 
 .primary-button:hover {
@@ -336,7 +336,7 @@ button {
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 140ms var(--ease-out-strong);
 }
 
 .select-button:hover {
@@ -431,7 +431,7 @@ button {
   background: #ffffff;
   flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 140ms var(--ease-out-strong);
 }
 
 .done .check-button {
@@ -1683,3 +1683,23 @@ button {
 
 .notes-md-preview { -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .notes-md-preview h1, .notes-md-preview h2, .notes-md-preview h3 { font-size: 12px; font-weight: 600; margin: 0 0 2px; }
+
+/* Subtle motion: press feedback and the "Waiting on client" reveal */
+:root { --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1); }
+.primary-button:active:not(:disabled),
+.select-button:active:not(:disabled) { transform: scale(0.97); }
+.more-button:active { transform: scale(0.94); }
+.check-button:active { transform: scale(0.9); }
+.today-waiting-toggle svg:last-child { transition: rotate 180ms var(--ease-out-strong); }
+.today-waiting > ul { transition: opacity 180ms var(--ease-out-strong), translate 180ms var(--ease-out-strong); }
+@starting-style {
+  .today-waiting > ul { opacity: 0; translate: 0 -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary-button:active:not(:disabled),
+  .select-button:active:not(:disabled),
+  .more-button:active,
+  .check-button:active { transform: none; }
+  .today-waiting-toggle svg:last-child { transition: none; }
+  .today-waiting > ul { translate: none; transition-property: opacity; }
+}

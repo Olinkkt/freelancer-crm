@@ -210,7 +210,7 @@ export function Combobox({
           ref={listRef}
           id={`${id}-listbox`}
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto bg-white rounded-[10px] border border-[#e4e7ec] shadow-lg py-1 text-[13px] animate-in fade-in zoom-in-95 duration-100"
+          className="absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto bg-white rounded-[10px] border border-[#e4e7ec] shadow-lg py-1 text-[13px] animate-in fade-in zoom-in-95 motion-reduce:zoom-in-100 duration-100 ease-[cubic-bezier(0.23,1,0.32,1)] origin-top"
         >
           {filteredOptions.length > 0 ? (
             filteredOptions.map((opt, idx) => {

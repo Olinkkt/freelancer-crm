@@ -153,7 +153,11 @@ export function RowActionMenu({
               right: menuPosition.right !== undefined ? `${menuPosition.right}px` : undefined,
               zIndex: 9999,
             }}
-            className="min-w-[180px] bg-white rounded-[9px] border border-[#edf0f3] shadow-[0_12px_30px_rgba(0,0,0,0.14)] p-1 text-[12px] animate-in fade-in zoom-in-95 duration-75 select-none"
+            className={`min-w-[180px] bg-white rounded-[9px] border border-[#edf0f3] shadow-[0_12px_30px_rgba(0,0,0,0.14)] p-1 text-[12px] animate-in fade-in zoom-in-95 motion-reduce:zoom-in-100 duration-100 ease-[cubic-bezier(0.23,1,0.32,1)] select-none ${
+              menuPosition.bottom !== undefined
+                ? align === 'left' ? 'origin-bottom-left' : 'origin-bottom-right'
+                : align === 'left' ? 'origin-top-left' : 'origin-top-right'
+            }`}
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >

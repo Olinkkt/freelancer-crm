@@ -23,7 +23,7 @@
     "@libsql/client": "^0.18.0",
     "@libsql/kysely-libsql": "^0.4.1",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@vercel/analytics": "1.6.1",
+    "@vercel/analytics": "2.0.1",
     "clsx": "^2.1.1",
     "kysely": "^0.29.9",
     "lucide-react": "^1.91.0",

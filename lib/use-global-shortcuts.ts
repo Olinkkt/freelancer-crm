@@ -98,11 +98,11 @@ export function useGlobalShortcuts({
         help: () => setIsShortcutsOpen(true),
         newDeal: () => {
           setIsNewDealOpen(true)
-          addToast('Quick Capture Deal', bindingLabel(shortcuts.newDeal, modKey))
+          addToast('New deal', bindingLabel(shortcuts.newDeal, modKey))
         },
         newClient: () => {
           setIsNewContactOpen(true)
-          addToast('Quick Capture Client', bindingLabel(shortcuts.newClient, modKey))
+          addToast('New client', bindingLabel(shortcuts.newClient, modKey))
         },
         goHome: () => goTo('Home', 'goHome'),
         goDeals: () => goTo('Deals', 'goDeals'),

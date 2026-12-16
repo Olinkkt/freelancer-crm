@@ -268,7 +268,7 @@ export function EditSettingsModal({
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#505967] mb-1.5">
-                Operator Full Name *
+                Full name *
               </label>
               <div className="relative">
                 <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8f99a8]" />

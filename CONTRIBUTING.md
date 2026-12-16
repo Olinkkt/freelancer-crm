@@ -55,6 +55,15 @@ All tests must pass before submitting a pull request.
 
 ---
 
+## Releasing
+
+1. Set `version` in `package.json` and rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - YYYY-MM-DD`.
+2. Commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+
+The tag runs CI, publishes `ghcr.io/olinkkt/freelancer-crm` (amd64 and arm64) and creates the GitHub release from the changelog section.
+
+---
+
 ## 📜 Pull Request Guidelines
 
 1. **Keep PRs Focused**: One feature or bug fix per PR.

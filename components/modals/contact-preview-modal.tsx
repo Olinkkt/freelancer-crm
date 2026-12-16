@@ -9,6 +9,7 @@ interface ContactPreviewModalProps {
   /** The client's unfinished deals */
   work: Deal[]
   onClose: () => void
+  onOpenDeal: (deal: Deal) => void
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -20,7 +21,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-export function ContactPreviewModal({ contact, work, onClose }: ContactPreviewModalProps) {
+export function ContactPreviewModal({ contact, work, onClose, onOpenDeal }: ContactPreviewModalProps) {
   useEffect(() => {
     if (!contact) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -82,7 +83,18 @@ export function ContactPreviewModal({ contact, work, onClose }: ContactPreviewMo
             )}
           </Field>
           <Field label="Current work">
-            {work.length > 0 ? work.map((d) => <p key={d.id}>{d.title} · {d.stage}</p>) : empty}
+            {work.length > 0
+              ? work.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => onOpenDeal(d)}
+                    className="block cursor-pointer text-left text-[#266df0] hover:underline"
+                  >
+                    {d.title} · {d.stage}
+                  </button>
+                ))
+              : empty}
           </Field>
           <div className="col-span-2">
             <Field label="Notes">

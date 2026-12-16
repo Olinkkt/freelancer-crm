@@ -394,6 +394,10 @@ export default function Page() {
         contact={previewContact}
         work={previewContact ? currentWork(deals, previewContact.id) : []}
         onClose={() => setPreviewContact(null)}
+        onOpenDeal={(deal) => {
+          setPreviewContact(null)
+          openDeal(deal)
+        }}
       />
 
       {/* QUICK ADD / EDIT CONTACT MODAL (C) */}

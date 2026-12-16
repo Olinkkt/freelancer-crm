@@ -245,7 +245,11 @@ export function DealList({
                             icon: Trash2,
                             destructive: true,
                             divider: true,
-                            onClick: () => onDeleteDeal(deal.id),
+                            onClick: () => {
+                              if (window.confirm(`Delete deal "${deal.title}"? Its tasks, notes and invoices are deleted too.`)) {
+                                onDeleteDeal(deal.id)
+                              }
+                            },
                           },
                         ]
                       : []),

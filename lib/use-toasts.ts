@@ -8,19 +8,21 @@ export function useToasts() {
   const [toasts, setToasts] = useState<ToastHUDItem[]>([])
   const toastCounterRef = useRef(0)
 
+  // Mark as leaving so it can fade out, then drop it
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)))
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, 150)
+  }, [])
+
   const addToast = useCallback((message: string, shortcut?: string, type: ToastHUDItem['type'] = 'success') => {
     toastCounterRef.current += 1
     const rand = Math.random().toString(36).substring(2, 7)
     const id = `toast-${Date.now()}-${toastCounterRef.current}-${rand}`
     setToasts((prev) => [...prev.slice(-1), { id, message, shortcut, type }])
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
-    }, 2500)
-  }, [])
-
-  const dismissToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id))
-  }
+    setTimeout(() => dismissToast(id), 2500)
+  }, [dismissToast])
 
   return { toasts, addToast, dismissToast }
 }

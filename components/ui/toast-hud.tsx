@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
 import { CheckCircle2, AlertCircle, X } from 'lucide-react'
 
 export interface ToastHUDItem {
@@ -8,6 +7,7 @@ export interface ToastHUDItem {
   message: string
   shortcut?: string
   type?: 'success' | 'info' | 'warning'
+  leaving?: boolean
 }
 
 interface ToastHUDProps {
@@ -22,17 +22,12 @@ function ToastItem({
   toast: ToastHUDItem
   onDismiss: (id: string) => void
 }) {
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onDismiss(toast.id)
-    }, 2500)
-    return () => clearTimeout(timer)
-  }, [toast.id, onDismiss])
-
   return (
     <div
       role="status"
-      className="pointer-events-auto flex items-center justify-between gap-2.5 px-3.5 py-2.5 bg-[#232529] text-white rounded-[12px] shadow-[0_12px_30px_rgba(0,0,0,0.18)] border border-[#343840] text-[12px] font-medium max-w-sm sm:max-w-md w-full animate-in slide-in-from-bottom-2 fade-in duration-150"
+      className={`pointer-events-auto flex items-center justify-between gap-2.5 px-3.5 py-2.5 bg-[#232529] text-white rounded-[12px] shadow-[0_12px_30px_rgba(0,0,0,0.18)] border border-[#343840] text-[12px] font-medium max-w-sm sm:max-w-md w-full animate-in slide-in-from-bottom-2 motion-reduce:slide-in-from-bottom-0 fade-in duration-150 transition-[opacity,translate] ease-[cubic-bezier(0.23,1,0.32,1)] ${
+        toast.leaving ? 'opacity-0 translate-y-2 motion-reduce:translate-y-0' : ''
+      }`}
     >
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {toast.type === 'warning' ? (

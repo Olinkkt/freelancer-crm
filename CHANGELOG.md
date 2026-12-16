@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Style: subtle motion. Buttons respond to presses, row menus grow from their button, and "Waiting on client" fades open.
+- Style: subtle motion. Buttons respond to presses, row menus grow from their button, "Waiting on client" fades open, and toasts fade out.
 - Feature: each view and deal has its own URL (`#/deals`, `#/deals/<id>`), so the browser's Back button and bookmarks work.
 - Feature: deals in the client preview are clickable.
 - Fix: deleting a deal asks for confirmation.

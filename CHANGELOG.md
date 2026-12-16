@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: the Docker Compose healthcheck called `wget`, which the image doesn't have, so the container never reported healthy.
 - **Breaking:** running without Docker needs Node 26. The Docker image is now `node:26-slim`.
 
 - Fix: Home keeps the deal name and due date visible next to long actions (Today rows are two lines), and a long name no longer squashes the sidebar initial.

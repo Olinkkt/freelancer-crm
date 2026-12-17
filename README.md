@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Node-26-339933?style=flat-square" alt="Node 26">
 </p>
 
-![Demo: add three deals with the N key, jump around with G shortcuts, search with Ctrl K](./docs/assets/demo.gif)
+![Demo: add three deals with the N key, jump between views with G shortcuts, search with Ctrl K](./docs/assets/demo.gif)
 
 ## Why
 
@@ -63,7 +63,7 @@ Closed means the contract is signed. Deals are a list or table with stage filter
 **Also**
 
 - Clients are people. No companies, teams or roles.
-- Command palette (`⌘K`) finds clients and deals, runs actions and opens a notes scratchpad.
+- Command palette (`⌘K`) finds clients, deals and notes, and runs actions.
 - Backup and restore as JSON, CSV export, and a read-only `.ics` calendar feed.
 - One-way sync of contacts to a separate Invoicer app (optional, Settings → Invoicer).
 - Currency and locale are configurable. Default is Kč / `cs-CZ`.
@@ -118,7 +118,7 @@ Branding variables (`NEXT_PUBLIC_APP_TITLE`, `NEXT_PUBLIC_OPERATOR_*`, `NEXT_PUB
 
 Anything that runs a Docker image works. If the CRM is reachable from the internet, set a passcode and `PUBLIC_URL`, and put it behind HTTPS.
 
-Step-by-step for a VPS with Coolify: [DEPLOY.md](./DEPLOY.md). Tagged releases publish `ghcr.io/olinkkt/freelancer-crm` (amd64 and arm64). Health check: `/api/health`.
+Step-by-step for a VPS with Coolify: [DEPLOY.md](./DEPLOY.md). Health check: `/api/health`.
 
 ## Develop
 

@@ -906,9 +906,8 @@ button {
 .today-dot.overdue { background: #d92d20; }
 .today-dot.today { background: var(--color-cobalt-core); }
 .today-waiting {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid #f0f1f3;
+  margin-top: 0;
+  padding-top: 10px;
 }
 .today-waiting-toggle {
   display: flex;

@@ -37,7 +37,7 @@ This application uses a **Unified Next.js Full-Stack Architecture**:
 
 ### Why Unified Full-Stack?
 - **Zero Cross-Service Latency**: Server Actions and API endpoints execute within the same process.
-- **Ultra-Lean Resource Usage**: A single standalone Alpine container requires only ~120–160 MB RAM.
+- **Ultra-Lean Resource Usage**: A single standalone container requires only ~120–160 MB RAM.
 - **No CORS Overhead**: Same-origin cookies and requests eliminate cross-domain configuration.
 
 ---
@@ -67,7 +67,7 @@ This application uses a **Unified Next.js Full-Stack Architecture**:
 
 ### Step 2: Configure Build Pack
 1. Under **Build Pack**, select: **Dockerfile** (recommended over Nixpacks).
-   - *Why?* The repository includes an optimized multi-stage [Dockerfile](file:///home/oliver/Code/Projects/freelancercrm/Dockerfile) with Next.js `standalone` output, yielding an image size of only ~140 MB.
+   - *Why?* The repository includes an optimized multi-stage [Dockerfile](./Dockerfile) with Next.js `standalone` output, yielding an image size of only ~140 MB.
 2. Ensure **Base Directory** is set to `/`.
 3. Set **Dockerfile Location** to `/Dockerfile`.
 
@@ -156,9 +156,11 @@ Because this CRM stores private client information, contract pricing (`Kč`), an
 3. Traefik will prompt for credentials before any request even touches the Next.js container.
 
 ### Method 2: Application-Level Auth Gate
-When integrating authentication in Phase 2:
-- Add an `AUTH_SECRET` environment variable.
-- Implement a single-password screen or passkey gate that sets an HTTP-only session cookie.
+Built in. Either is enough, and both can be used together:
+- Set the `AUTH_SECRET` environment variable. It is also asked for when the workspace is first claimed, so nobody else can claim it.
+- Set a passcode in the setup wizard or in Settings → Profile.
+
+Basic Auth in front of the app also blocks the calendar feed, the REST API and MCP clients, which can't answer its prompt.
 
 ---
 
@@ -192,6 +194,6 @@ When integrating authentication in Phase 2:
 Before using your CRM in production, verify:
 - [ ] Domain resolves over HTTPS with a valid Let's Encrypt certificate.
 - [ ] `https://crm.yourdomain.com/api/health` returns HTTP 200 `{ "status": "healthy" }`.
-- [ ] Command palette (`Cmd+K`) and keyboard shortcuts (`N`, `C`, `L`) function smoothly.
+- [ ] Command palette (`Cmd+K`) and keyboard shortcuts (`N`, `C`, `?`) function smoothly.
 - [ ] Basic Auth or application security gate is active.
 - [ ] Database backup schedule is active in Coolify.

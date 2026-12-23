@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+- Fix: when a save fails, the message says why ("Deal not found") instead of "Minified React error".
+- Fix: moving, editing or ticking something that was deleted elsewhere is undone and reported. It used to look saved.
+- Fix: a client without an email stays without one. The form used to save an invented `…@example.cz` address.
+- Fix: checkboxes in notes and task descriptions can be ticked.
+- Fix: closing a form with Esc clears it, so the next "New deal" doesn't open with the deal you edited before.
+- Fix: saving no longer erases what an agent changed on the same deal meanwhile. Forms send only the fields you edited, tasks are saved one by one, and notes written on both sides are merged.
+- Fix: when you and an agent change the same line of the notes, both versions are kept whole.
+- Fix: opening and closing a task no longer undoes a rename an agent made meanwhile.
+- Fix: notes typed right before the page is reloaded or closed are saved. If saving is not possible, the browser asks first.
+- Fix: a backup with damaged tasks or invoices is refused with the place of the damage. It used to be restored and stop the app from loading.
+- Fix: negative or unreadable amounts ("-500", "1e5") are refused instead of saved as another number.
+- Fix: two writes at the same moment no longer fail with "database is locked" or lose one of them.
+- Fix: a form stays open with the error when saving fails, and asks before it throws away edits.
+- Fix: amounts keep their cents, and "25k" means 25 000. Editing a deal without touching the value leaves it exactly as it was.
+- Fix: changing the currency also changes the symbol on amounts saved earlier.
+- Fix: a date without a year ("5.1." typed in December) means the next one, not one eleven months ago.
+- Fix: completing a project ends its next action, and Home no longer asks for one.
+- Fix: a client created by typing a new name on a deal is sent to the Invoicer too.
+- Fix: signing in works over plain `http://` on a home network. The session cookie was marked secure, so browsers dropped it.
+- Fix: reusing an `Idempotency-Key` with a different body returns 409 instead of the first answer.
+- Security: without a passcode, other websites open in your browser can no longer read or write the CRM through `/api/v1` and `/api/mcp`.
+- Feature: the deal page shows invoices (add, edit, mark paid), the materials the client owes you, and the project's start and deadline.
+- Change: a deal in sales shows Lead, Qualified and Proposal in its stage track. The Deals page counts open deals and active projects instead of a "close rate".
+- Change: the deal form asks for a next action unless the deal is waiting on the client or completed.
+- Change: grey text is darker and at least 11px, to meet the WCAG AA contrast.
+- Change: row menus work with the arrow keys, tasks can change column from their card, and the phone deal list shows the next action and value.
+- Fix: the page catches up with changes made through the API when you come back to its tab.
+- Fix: search finds names without their accents ("novak" finds "Novák"), in ⌘K, Deals and Clients.
+- Fix: ⌘K shows your own shortcut bindings, lists the best match first and no longer advertises commands that don't exist.
+- Fix: `/api/v1` ids that contain `%` or `/` work.
+- Fix: a wrong or missing id on a follow-up returns "not found" from the app and the API.
+- Fix: restoring a backup onto a new install no longer claims it under a made-up name, and brings old free-text dates in as real dates.
+- Security: a locked workspace sends the browser only your name, not your email and settings.
+- Change: picking a client in ⌘K opens their details. The client details have an Edit button.
+- Change: follow-ups have one due date instead of a free-text day and time. Clicking one on Home opens it.
+- Change: forms and dialogs share one look, keep keyboard focus inside and give it back when closed. Task cards open with the keyboard, and deleting one asks first.
+- Change: error toasts stay for 6 seconds. "Navigated to …" toasts are gone.
+- Internal: `pnpm test` works on Windows. The `shadcn` package and unused code, styles and icons are removed.
 - Style: subtle motion. Buttons respond to presses, row menus grow from their button, "Waiting on client" fades open, and toasts fade out.
 - Feature: each view and deal has its own URL (`#/deals`, `#/deals/<id>`), so the browser's Back button and bookmarks work.
 - Feature: deals in the client preview are clickable.

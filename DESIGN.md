@@ -12,9 +12,9 @@ colors:
   graphite: "#232529"
   obsidian: "#101113"
   slate-500: "#505967"
-  slate-600: "#6f7988"
-  slate-700: "#8f99a8"
-  fog-400: "#9fa1a7"
+  slate-600: "#616b7a"
+  slate-700: "#687180"
+  fog-400: "#687180"
   cloud-200: "#cad0d9"
   mist-50: "#e4e7ec"
   hairline-soft: "#f0f1f3"
@@ -79,7 +79,7 @@ typography:
     fontFeature: "'ss03' on"
   label:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "10px"
+    fontSize: "11px"
     fontWeight: 600
     lineHeight: 1
     letterSpacing: "0.08em"
@@ -222,7 +222,7 @@ A monochrome slate-and-ink palette with exactly one cobalt voice, plus three qui
 - **Slate 500** (`slate-500`): strong secondary text in tables and modals.
 - **Slate 600** (`slate-600`): default secondary text, nav items, icon buttons, secondary buttons.
 - **Slate 700** (`slate-700`): captions, eyebrows, counts, timestamps.
-- **Fog 400** (`fog-400`): placeholders, disabled text, quiet icons, sidebar section labels.
+- **Fog 400** (`fog-400`): placeholders, disabled text, quiet icons, sidebar section labels. Same value as Slate 700: any lighter fails WCAG AA (4.5:1).
 - **Mist 50** (`mist-50`): the hairline. Every card, input, table and divider border. Exposed in CSS as `--border`.
 - **Hairline Soft** (`hairline-soft`) and **Field Wash** (`field-wash`): inner dividers inside panels, and the background of hovered icon buttons, inline code and secondary chips.
 - **Paper** (`paper`) and **Row Wash** (`row-wash`): hover fill for buttons and table rows; quiet inset areas.
@@ -253,7 +253,7 @@ A monochrome slate-and-ink palette with exactly one cobalt voice, plus three qui
 - **Body** (500, 13px): default UI text, nav items, form fields, buttons, table cells.
 - **Body Small** (500, 12px): secondary buttons, search field, alert strips, descriptions.
 - **Meta** (500, 11px): pills, due tags, counts, timestamps, next-action text in rows. The most frequent size in the app.
-- **Label** (600, 10px, 0.08em, uppercase): eyebrows and sidebar section labels only.
+- **Label** (600, 11px, 0.08em, uppercase): eyebrows and sidebar section labels only.
 
 ### Named Rules
 **The Small Type, Firm Weight Rule.** Text under 13px is never weight 400. Keep 500 so 11px metadata stays legible on white.

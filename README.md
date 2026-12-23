@@ -66,7 +66,7 @@ Closed means the contract is signed. Deals are a list or table with stage filter
 - Command palette (`⌘K`) finds clients, deals and notes, and runs actions.
 - Backup and restore as JSON, CSV export, and a read-only `.ics` calendar feed.
 - One-way sync of contacts to a separate Invoicer app (optional, Settings → Invoicer).
-- Currency and locale are configurable. Default is Kč / `cs-CZ`.
+- Currency and locale are configurable. You pick the currency at first run; the locale follows it.
 
 ## Keyboard shortcuts
 

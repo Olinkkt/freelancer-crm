@@ -20,6 +20,7 @@ curl -H "Authorization: Bearer $TOKEN" $CRM/today
 - A read token gets `403 insufficient_scope` on any write.
 - Revoking a token in Settings stops it at once.
 - The passcode and `AUTH_SECRET` are never accepted as API credentials, anywhere.
+- Without a token, only the app's own pages and local scripts are accepted (and only if no passcode is set, or with a session). Browser requests from other origins need a token.
 - Backups: `GET /api/backup` with a read token downloads the whole workspace as JSON; `POST /api/backup` with a write token restores one.
 - In the browser, the operator session cookie also works (that's how the docs "Try it" button works when you're logged in).
 
@@ -34,7 +35,7 @@ curl -H "Authorization: Bearer $TOKEN" $CRM/today
 | Money | `rawAmount` as a number in the workspace currency; `value` is formatted for you |
 | Pagination | `?limit=50&cursor=…`; pass `nextCursor` back until it is `null` |
 | Preview | `?dry_run=true` or `"dryRun": true`: validates and returns the would-be result, saves nothing |
-| Retries | `Idempotency-Key: <uuid>` header on writes; a repeat within 24 h returns the first response |
+| Retries | `Idempotency-Key: <uuid>` header on writes; a repeat within 24 h returns the first response, the same key with a different body returns 409 |
 | Rate limit | 120 requests/minute per token (`API_RATE_LIMIT_PER_MINUTE` to change) |
 
 Errors always look like this. Follow the `hint`:

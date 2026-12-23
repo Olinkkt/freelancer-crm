@@ -1,25 +1,23 @@
-# v0 sandbox internal files
-__v0_runtime_loader.js
-__v0_devtools.tsx
-__v0_jsx-dev-runtime.ts
-.snowflake/
-.v0-trash/
-.vercel/
-
-# Environment variables
+# Environment
+.env
 .env*.local
 
-# Common ignores
-node_modules
-.next/
-.DS_Store
+# Data
 data/
 *.db
 *.db-journal
+*.db-shm
 *.db-wal
-.env
+
+# Build
+node_modules
+.next/
+.vercel/
+*.tsbuildinfo
+
+# Tools
+.DS_Store
 .playwright-cli/
 scratch/
-*.tsbuildinfo
-tsconfig.tsbuildinfo
+# This repo uses pnpm
 package-lock.json

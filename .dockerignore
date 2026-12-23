@@ -17,5 +17,8 @@ data/
 *.db
 *.db-journal
 tests/
+e2e/
+playwright.config.ts
+test-results/
 .playwright-cli/
 .agents/

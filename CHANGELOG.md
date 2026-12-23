@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Internal: browser tests cover setup, deals, stages, notes and invoices, and run in CI.
 - Fix: when a save fails, the message says why ("Deal not found") instead of "Minified React error".
 - Fix: moving, editing or ticking something that was deleted elsewhere is undone and reported. It used to look saved.
 - Fix: a client without an email stays without one. The form used to save an invented `…@example.cz` address.

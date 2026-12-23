@@ -45,6 +45,14 @@ jobs:
       - name: Verify Next.js standalone build
         run: pnpm build
 
+      - name: Install the browser for the browser tests
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: pnpm test:e2e
+        env:
+          E2E_SKIP_BUILD: "1"
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15

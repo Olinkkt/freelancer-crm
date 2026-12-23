@@ -23,6 +23,14 @@ Before opening a pull request:
 pnpm check    # typecheck (fails on unused imports) and tests
 ```
 
+Browser tests click through the main flows (setup, deals, notes, invoices). They build the app and run it on `data/e2e.db`, which is emptied on every run:
+
+```bash
+pnpm test:e2e
+```
+
+They use your installed Chrome. Without it, run `pnpm exec playwright install chromium` and set `E2E_BROWSER_CHANNEL=chromium`.
+
 Tests use `data/test.db` and wipe its tables. To run one file:
 
 ```bash
@@ -57,6 +65,7 @@ These are settled, and pull requests against them will be declined:
 | `lib/api/operations/` | REST and MCP operations |
 | `lib/home/` | Pure logic behind the Home screen |
 | `tests/` | `node:test` suites |
+| `e2e/` | Playwright browser tests |
 
 [CLAUDE.md](./CLAUDE.md) has the full architecture notes, and [DESIGN.md](./DESIGN.md) the visual language. This version of Next.js differs from older ones; its docs are in `node_modules/next/dist/docs/`.
 

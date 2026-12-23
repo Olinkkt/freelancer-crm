@@ -7,8 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 - `pnpm dev` — dev server on :3000 (Turbopack). Uses `DATABASE_URL`, default `file:./data/crm.db`.
-- `pnpm build` — standalone production build (`output: 'standalone'`). CI runs `pnpm test` then `pnpm build`.
+- `pnpm build` — standalone production build (`output: 'standalone'`). CI runs `pnpm test`, `pnpm build`, then the browser tests.
 - `pnpm test` — all tests (`node:test` + `tsx`) against `data/test.db`. Tests wipe tables, so never point them at a real DB.
+- `pnpm test:e2e` — Playwright tests in `e2e/` against a production build on `data/e2e.db` (port 3200, emptied every run). Uses the installed Chrome locally.
 - Single file: `DATABASE_URL=file:./data/test.db node --import tsx --test tests/repository.test.ts`
 - Single test by name: add `--test-name-pattern="moveDealStage"`.
 - Typecheck: `pnpm typecheck` (`noUnusedLocals` is on, so unused imports and variables fail it and CI). There is no lint script (`next lint` no longer exists in this Next version).

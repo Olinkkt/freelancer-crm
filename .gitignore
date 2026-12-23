@@ -16,6 +16,8 @@ node_modules
 *.tsbuildinfo
 
 # Tools
+test-results/
+playwright-report/
 .DS_Store
 .playwright-cli/
 scratch/

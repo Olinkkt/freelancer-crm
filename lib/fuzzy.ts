@@ -1,11 +1,13 @@
+import { searchKey } from '@/lib/search'
+
 /**
  * Tiny fuzzy matcher for the command palette. No dependency.
  * Returns a score (higher is better) or -1 when `term` doesn't match `text`.
  */
 function fuzzyScore(term: string, text: string): number {
   if (!term) return 0
-  const t = text.toLowerCase()
-  const q = term.toLowerCase()
+  const t = searchKey(text)
+  const q = searchKey(term)
 
   // Exact substring beats scattered letters: prefix > word start > anywhere
   const idx = t.indexOf(q)

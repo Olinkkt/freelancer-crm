@@ -1,5 +1,6 @@
 import { describe, it, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { unwrap } from '../lib/action-result'
 import { db } from '@/lib/db/client'
 import { ensureDbInitialized } from '@/lib/db/init'
 import * as repo from '@/lib/db/repository'
@@ -115,15 +116,40 @@ describe('Money, dates and exports', () => {
     const { parseMoneyInput, formatDealValue } = await import('@/lib/config')
     assert.equal(parseMoneyInput('25 000 Kč'), 25000)
     assert.equal(parseMoneyInput('$25,000'), 25000)
-    assert.equal(parseMoneyInput('1500.50'), 1501)
+    assert.equal(parseMoneyInput('1500.50'), 1500.5)
     assert.equal(parseMoneyInput('$25,000.00'), 25000)
-    assert.equal(parseMoneyInput('1.234,56 €'), 1235)
+    assert.equal(parseMoneyInput('1.234,56 €'), 1234.56)
     assert.equal(parseMoneyInput('1.234.567'), 1234567)
-    assert.equal(parseMoneyInput('45 000,5 Kč'), 45001)
+    assert.equal(parseMoneyInput('45 000,5 Kč'), 45000.5)
+    assert.equal(parseMoneyInput('25k'), 25000)
+    assert.equal(parseMoneyInput('1.5 k'), 1500)
+    assert.equal(parseMoneyInput('1.125k'), 1125)
+    assert.equal(parseMoneyInput('25 Kč'), 25)
     assert.equal(parseMoneyInput('1 500 Kč.'), 1500)
     assert.equal(parseMoneyInput('—'), 0)
     assert.equal(parseMoneyInput(''), 0)
-    assert.equal(formatDealValue('1500.50', { currencySymbol: '$', locale: 'en-US' }), '$1,501')
+    assert.equal(formatDealValue('1500.50', { currencySymbol: '$', locale: 'en-US' }), '$1,500.50')
+  })
+
+  it('refuses amounts it would misread', async () => {
+    const { moneyInputProblem } = await import('@/lib/config')
+    for (const bad of ['-500', '- 500 Kč', '$-500', '-$500', '\u2212500']) assert.match(moneyInputProblem(bad)!, /negative/, bad)
+    for (const bad of ['1e5', '500 Kč + 200 Kč']) assert.match(moneyInputProblem(bad)!, /one amount/, bad)
+    for (const ok of ['', '500', '25 000 Kč', '1\u00a0500,50 Kč', '1 500,- Kč', '$1,500.50', '1\u2019500 CHF', '25k', '1 500 Kč.']) {
+      assert.equal(moneyInputProblem(ok), null, ok)
+    }
+  })
+
+  it('reads a date without a year as the next one, unless it just passed', async () => {
+    const { normalizeDueDate } = await import('@/lib/due-date')
+    const december = new Date(2026, 11, 23)
+    assert.equal(normalizeDueDate('5.1.', december), '2027-01-05')
+    assert.equal(normalizeDueDate('Jan 5', december), '2027-01-05')
+    assert.equal(normalizeDueDate('20.12.', december), '2026-12-20')
+    assert.equal(normalizeDueDate('5.1.2026', december), '2026-01-05')
+    assert.equal(normalizeDueDate('Sep 22, 2028', december), '2028-09-22')
+    assert.equal(normalizeDueDate('1 March 2028', december), '2028-03-01')
+    assert.equal(normalizeDueDate('5 Jan 2026', december), '2026-01-05')
   })
 
   it('rejects dates that do not exist instead of rolling them over', async () => {
@@ -216,22 +242,22 @@ describe('Server actions check their input', () => {
   it('reject a bad stage, a negative amount and an empty title', async () => {
     const { createDealAction } = await import('@/app/actions/crm')
     const base = { title: 'Site', value: '', rawAmount: 100, stage: 'Lead', next: 'Call', color: 'blue', contactName: 'Jana' }
-    await assert.rejects(() => createDealAction({ ...base, stage: 'Paid' } as any), /stage/)
-    await assert.rejects(() => createDealAction({ ...base, rawAmount: -5 } as any), /cannot be negative/)
-    await assert.rejects(() => createDealAction({ ...base, title: '   ' } as any), /Title is required/)
-    await assert.rejects(() => createDealAction({ ...base, title: { $ne: 1 } } as any), /title/)
+    await assert.rejects(() => unwrap(createDealAction({ ...base, stage: 'Paid' } as any)), /stage/)
+    await assert.rejects(() => unwrap(createDealAction({ ...base, rawAmount: -5 } as any)), /cannot be negative/)
+    await assert.rejects(() => unwrap(createDealAction({ ...base, title: '   ' } as any)), /Title is required/)
+    await assert.rejects(() => unwrap(createDealAction({ ...base, title: { $ne: 1 } } as any)), /title/)
   })
 
   it('keep createdAt and drop unknown fields when a deal is edited', async () => {
     const { createDealAction, updateDealAction, deleteDealAction } = await import('@/app/actions/crm')
-    const deal = await createDealAction({
+    const deal = await unwrap(createDealAction({
       title: 'Site', value: '', rawAmount: 100, stage: 'Lead', next: 'Call', nextDueDate: '2030-01-15', color: 'blue', contactName: 'Jana',
-    } as any)
-    const saved = await updateDealAction({ ...deal, title: 'Site v2', bogus: true } as any)
+    } as any))
+    const saved = await unwrap(updateDealAction({ ...deal, title: 'Site v2', bogus: true } as any))
     assert.equal(saved.title, 'Site v2')
     assert.equal(saved.createdAt, deal.createdAt)
     assert.equal((saved as any).bogus, undefined)
-    await deleteDealAction(deal.id)
+    await unwrap(deleteDealAction(deal.id))
     await db.deleteFrom('contacts').execute()
   })
 })

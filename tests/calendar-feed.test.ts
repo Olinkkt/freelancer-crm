@@ -1,5 +1,6 @@
 import { describe, it, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { unwrap } from '../lib/action-result'
 import { db } from '../lib/db/client'
 import { ensureDbInitialized } from '../lib/db/init'
 import {
@@ -142,8 +143,7 @@ describe('Calendar Subscription Feed (iCal / RFC 5545)', () => {
 
   describe('Server Actions', () => {
     it('getCalendarFeedInfoAction returns webcal and google calendar subscription URLs', async () => {
-      const info = await getCalendarFeedInfoAction()
-      assert.equal(info.success, true)
+      const info = await unwrap(getCalendarFeedInfoAction())
       assert.ok(info.token)
       assert.ok(info.feedUrl.includes(`/api/calendar/feed/${info.token}`))
       assert.ok(info.webcalUrl.startsWith('webcal://'))
@@ -151,10 +151,9 @@ describe('Calendar Subscription Feed (iCal / RFC 5545)', () => {
     })
 
     it('regenerateCalendarFeedTokenAction returns new token and updated URLs', async () => {
-      const initial = await getCalendarFeedInfoAction()
-      const regenerated = await regenerateCalendarFeedTokenAction()
+      const initial = await unwrap(getCalendarFeedInfoAction())
+      const regenerated = await unwrap(regenerateCalendarFeedTokenAction())
 
-      assert.equal(regenerated.success, true)
       assert.notEqual(regenerated.token, initial.token)
       assert.ok(regenerated.feedUrl.includes(regenerated.token))
     })
@@ -163,12 +162,12 @@ describe('Calendar Subscription Feed (iCal / RFC 5545)', () => {
       process.env.AUTH_SECRET = 'super-secret-passcode'
 
       await assert.rejects(
-        () => getCalendarFeedInfoAction(),
+        () => unwrap(getCalendarFeedInfoAction()),
         /Unauthorized: Please authenticate to access workspace/
       )
 
       await assert.rejects(
-        () => regenerateCalendarFeedTokenAction(),
+        () => unwrap(regenerateCalendarFeedTokenAction()),
         /Unauthorized: Please authenticate to access workspace/
       )
     })

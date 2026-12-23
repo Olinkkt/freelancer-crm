@@ -14,6 +14,11 @@ export interface TodayGroups {
 const openMaterials = (d: Deal) =>
   (d.deliverables ?? []).filter((i) => i.section === 'podklady' && i.status !== 'Done')
 
+/** When a follow-up is due, as an ISO date. Older ones hold free text: a time of day plus day "Today". */
+export function followUpDue(f: FollowUpItem, now = new Date()): string | null {
+  return normalizeDueDate(f.time, now) ?? (f.day.toLowerCase() === 'today' ? normalizeDueDate('today', now) : null)
+}
+
 /**
  * Today = what to act on now.
  * - Due: next actions / follow-ups due today or overdue.
@@ -21,7 +26,7 @@ const openMaterials = (d: Deal) =>
  * - Needs you: deals missing a next action or due date (GTD rule), undated follow-ups.
  * A deal shows up once, in the first group that fits.
  */
-export function buildToday(deals: Deal[], followUps: FollowUpItem[], completedFollowUps: string[], now = new Date()): TodayGroups {
+export function buildToday(deals: Deal[], followUps: FollowUpItem[], now = new Date()): TodayGroups {
   const due: TodayItem[] = []
   const waiting: TodayItem[] = []
   const needsYou: TodayItem[] = []
@@ -70,6 +75,8 @@ export function buildToday(deals: Deal[], followUps: FollowUpItem[], completedFo
       })
       continue
     }
+    // A finished project needs no next action, but may have one ("Ask for a testimonial")
+    if (deal.stage === 'Completed' && !deal.next) continue
     if (!deal.next || !deal.nextDueDate) {
       needsYou.push({
         kind: 'deal',
@@ -83,9 +90,8 @@ export function buildToday(deals: Deal[], followUps: FollowUpItem[], completedFo
   }
 
   for (const f of followUps) {
-    if (completedFollowUps.includes(f.id)) continue
-    const iso = normalizeDueDate(f.time, now) ?? (f.day?.toLowerCase() === 'today' ? normalizeDueDate('today', now) : null)
-    const diff = daysUntil(iso, now)
+    if (f.completed) continue
+    const diff = daysUntil(followUpDue(f, now), now)
     const base = { kind: 'followUp' as const, key: f.id, followUp: f, title: f.action, detail: f.company }
     if (diff === null) {
       needsYou.push({ ...base, detail: `${f.company} · no date`, tone: 'muted' })

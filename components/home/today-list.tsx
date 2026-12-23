@@ -4,10 +4,9 @@ import { useState } from 'react'
 import { Check, ChevronDown, Inbox, Edit3, Trash2 } from 'lucide-react'
 import { RowActionMenu } from '@/components/ui/row-action-menu'
 import { Deal, FollowUpItem } from '@/lib/crm-types'
-import { formatDue, normalizeDueDate } from '@/lib/due-date'
+import { formatDue } from '@/lib/due-date'
 import { useMore } from '@/components/home/use-more'
-
-import type { TodayGroups, TodayItem } from '@/lib/home/today'
+import { followUpDue, type TodayGroups, type TodayItem } from '@/lib/home/today'
 
 const TODAY_CAP = 5
 
@@ -55,21 +54,20 @@ export function TodayList({
         type="button"
         className="today-row-main"
         data-nav-row
-        disabled={item.kind !== 'deal'}
-        onClick={() => item.kind === 'deal' && onOpenDeal(item.deal)}
+        onClick={() => (item.kind === 'deal' ? onOpenDeal(item.deal) : onEditFollowUp(item.followUp))}
         title={`${item.title} · ${item.detail}`}
       >
         <strong>{item.title}</strong>
         <span>{item.detail}</span>
       </button>
       {isDue && item.kind === 'deal' && item.deal.nextDueDate && (
-        <time className={item.tone === 'overdue' ? 'text-[#d92d20] font-semibold' : ''}>
+        <time className={item.tone}>
           {formatDue(item.deal.nextDueDate)}
         </time>
       )}
       {isDue && item.kind === 'followUp' && (
-        <time className={item.tone === 'overdue' ? 'text-[#d92d20] font-semibold' : ''}>
-          {formatDue(normalizeDueDate(item.followUp.time) ?? item.followUp.time)}
+        <time className={item.tone}>
+          {formatDue(followUpDue(item.followUp) ?? item.followUp.time)}
         </time>
       )}
       {item.kind === 'followUp' && (
@@ -104,7 +102,7 @@ export function TodayList({
             <Check size={17} className="text-[#43a878]" />
           </div>
           <h3 className="text-[13px] font-semibold text-[#1c1d1f] mb-1">All clear</h3>
-          <p className="text-[11px] text-[#8f99a8] mb-3">Nothing due, nothing waiting, nothing missing.</p>
+          <p className="text-[11px] text-slate-700 mb-3">Nothing due, nothing waiting, nothing missing.</p>
           <button type="button" className="text-button mx-auto" onClick={onAddDeal}>
             Add a deal
           </button>

@@ -44,6 +44,7 @@ export const toggleFollowUp = defineOperation({
     if (!before) throw notFound('Follow-up', id, 'Call list_follow_ups to find the id.')
     if (ctx.dryRun) return { id, completed: !before.completed }
     const completed = await repo.toggleFollowUp(id)
+    if (completed === null) throw notFound('Follow-up', id, 'Call list_follow_ups to find the id.')
     ctx.record({ entityType: 'follow_up', entityId: id, before, after: { ...before, completed } })
     return { id, completed }
   },

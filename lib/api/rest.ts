@@ -31,7 +31,11 @@ export function matchRoute(method: string, path: string): { op: Operation; param
     pathMatched = true
     if (r.method !== method) continue
     const params: Record<string, string> = {}
-    r.params.forEach((name, i) => (params[name] = decodeURIComponent(m[i + 1])))
+    try {
+      r.params.forEach((name, i) => (params[name] = decodeURIComponent(m[i + 1])))
+    } catch {
+      return null // "%E0%A4%A" is not valid encoding, so nothing has that id
+    }
     return { op: r.op, params }
   }
   return pathMatched ? 'method_not_allowed' : null
@@ -87,8 +91,9 @@ export function errorResponse(err: unknown): Response {
 /** Entry point for every /api/v1/* request except the spec */
 export async function handleRest(req: Request, segments: string[]): Promise<Response> {
   try {
+    // Next hands over decoded segments; matchRoute expects them as they stand in a URL
     const path = '/' + segments.map(encodeURIComponent).join('/')
-    const match = matchRoute(req.method, '/' + segments.join('/'))
+    const match = matchRoute(req.method, path)
     if (match === null) {
       throw new ApiError('not_found', `No endpoint ${req.method} ${API_BASE}${path}`, {
         hint: `See ${API_BASE}/openapi.json for every endpoint.`,

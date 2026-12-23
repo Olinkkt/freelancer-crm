@@ -29,6 +29,13 @@ function realDate(year: number, month: number, day: number): string | null {
   return getDateString(d)
 }
 
+/** A date typed without a year. In December, "5.1." means next January; "20.12." is just overdue. */
+function dateWithoutYear(month: number, day: number, now: Date): string | null {
+  const thisYear = realDate(now.getFullYear(), month, day)
+  if (thisYear && daysUntil(thisYear, now)! > -183) return thisYear
+  return realDate(now.getFullYear() + 1, month, day) ?? thisYear
+}
+
 export function addDays(base: Date, days: number): Date {
   const out = startOfDay(base)
   out.setDate(out.getDate() + days)
@@ -90,8 +97,7 @@ export function normalizeDueDate(input?: string | null, now: Date = new Date()):
   // "po 22.9." means the 22nd and not just the next Monday.
   const cz = s.match(/\b(\d{1,2})\.\s*(\d{1,2})\.(?:\s*(\d{4}))?/)
   if (cz) {
-    const year = cz[3] ? parseInt(cz[3], 10) : now.getFullYear()
-    const date = realDate(year, parseInt(cz[2], 10), parseInt(cz[1], 10))
+    const date = cz[3] ? realDate(Number(cz[3]), Number(cz[2]), Number(cz[1])) : dateWithoutYear(Number(cz[2]), Number(cz[1]), now)
     if (date) return date
   }
 
@@ -99,9 +105,12 @@ export function normalizeDueDate(input?: string | null, now: Date = new Date()):
     if (regex.test(s)) return getDateString(nextWeekday(now, idx))
   }
 
-  // "Sep 22", "22 Sep"
-  const withYear = new Date(`${raw} ${now.getFullYear()}`)
-  if (!isNaN(withYear.getTime()) && /[a-z]/i.test(raw) && /\d/.test(raw)) return getDateString(withYear)
+  // "Sep 22", "22 Sep", "Sep 22, 2028"
+  const hasYear = /\b\d{4}\b/.test(raw)
+  const parsed = new Date(hasYear ? raw : `${raw} ${now.getFullYear()}`)
+  if (!isNaN(parsed.getTime()) && /[a-z]/i.test(raw) && /\d/.test(raw)) {
+    return hasYear ? getDateString(parsed) : dateWithoutYear(parsed.getMonth() + 1, parsed.getDate(), now)
+  }
 
   if (/\bthis week\b|\btento tyden\b/.test(s)) {
     const friday = startOfDay(now)

@@ -10,9 +10,10 @@ interface Props {
   searchKey: string
   onBack: () => void
   onSearch: () => void
+  onProfile: () => void
 }
 
-export function Topbar({ operatorName, activeView, openedDealTitle, dealReturnView, searchKey, onBack, onSearch }: Props) {
+export function Topbar({ operatorName, activeView, openedDealTitle, dealReturnView, searchKey, onBack, onSearch, onProfile }: Props) {
   return (
     <header className="topbar">
       <div className="breadcrumbs">
@@ -43,7 +44,7 @@ export function Topbar({ operatorName, activeView, openedDealTitle, dealReturnVi
           <span className="search-shortcut">{searchKey}</span>
         </button>
 
-        <button className="avatar" title={operatorName}>
+        <button type="button" className="avatar" title={operatorName} aria-label="Profile and settings" onClick={onProfile}>
           {getOperatorInitials(operatorName)}
         </button>
       </div>

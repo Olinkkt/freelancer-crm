@@ -3,20 +3,8 @@
  * Configured via NEXT_PUBLIC_* environment variables or fallback values.
  */
 
-export interface OperatorConfig {
-  name: string
-  firstName: string
-  email: string
-  role: string
-  currency: string
-  currencySymbol: string
-  locale: string
-  appTitle: string
-}
-
-export const OPERATOR_CONFIG: OperatorConfig = {
+export const OPERATOR_CONFIG = {
   name: process.env.NEXT_PUBLIC_OPERATOR_NAME || 'Alex Rivera',
-  firstName: (process.env.NEXT_PUBLIC_OPERATOR_NAME || 'Alex Rivera').trim().split(' ')[0],
   email: process.env.NEXT_PUBLIC_OPERATOR_EMAIL || 'alex@example.com',
   role: process.env.NEXT_PUBLIC_OPERATOR_ROLE || 'Full-Stack & Product Engineer',
   currency: process.env.NEXT_PUBLIC_DEFAULT_CURRENCY || 'USD',
@@ -34,7 +22,11 @@ export function formatMoney(
 ): string {
   const symbol = (settings?.currencySymbol || OPERATOR_CONFIG.currencySymbol || '$').trim()
   const locale = settings?.locale || OPERATOR_CONFIG.locale || 'en-US'
-  const formatted = amount.toLocaleString(locale).replace(/\s/g, ' ')
+  // Cents only when there are some: 1 500 Kč, but 1 500,50 Kč
+  const digits = Number.isInteger(amount) ? 0 : 2
+  const formatted = amount
+    .toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    .replace(/\s/g, ' ')
   // Check if symbol goes before (e.g., $, €, £, ¥) or after (e.g., Kč, CHF)
   if (['$', '€', '£', '¥'].includes(symbol)) {
     return `${symbol}${formatted}`
@@ -42,26 +34,36 @@ export function formatMoney(
   return `${formatted} ${symbol}`
 }
 
+const toCents = (amount: number) => (Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0)
+
 /**
- * Reads an amount someone typed ("25 000 Kč", "$1,500.50", "1.234,56") as a whole number.
+ * Reads an amount someone typed ("25 000 Kč", "$1,500.50", "1.234,56", "25k").
  * Stripping every non-digit would turn 1500.50 into 150050, so the last separator
  * counts as a decimal point unless it is followed by exactly three digits.
  */
 export function parseMoneyInput(text: string | number | null | undefined): number {
-  if (typeof text === 'number') return Number.isFinite(text) ? Math.round(text) : 0
-  const s = String(text ?? '').replace(/[^0-9.,]/g, '')
+  if (typeof text === 'number') return toCents(text)
+  const input = String(text ?? '')
+  // "Kč" also starts with a k, so the k must stand right behind the number and end the word
+  const thousands = /\d\s?k(?![\p{L}])/iu.test(input)
+  const s = input.replace(/[^0-9.,]/g, '')
   const lastSep = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'))
-  if (lastSep === -1) return parseInt(s, 10) || 0
-
   const sep = s[lastSep]
   const tail = s.slice(lastSep + 1)
-  const sepCount = s.split(sep).length - 1
   const mixed = s.includes(sep === ',' ? '.' : ',')
-  const isDecimal = sepCount === 1 && tail.length > 0 && (tail.length !== 3 || mixed)
+  const isDecimal = lastSep !== -1 && s.split(sep).length === 2 && tail.length > 0 && (tail.length !== 3 || mixed || thousands)
 
   const whole = (isDecimal ? s.slice(0, lastSep) : s).replace(/[.,]/g, '')
   const amount = Number(isDecimal ? `${whole || '0'}.${tail}` : whole)
-  return Number.isFinite(amount) ? Math.round(amount) : 0
+  return toCents(thousands ? amount * 1000 : amount)
+}
+
+/** Why a typed amount can't be saved, or null. parseMoneyInput alone would read "-500" as 500 and "1e5" as 15. */
+export function moneyInputProblem(text: string): string | null {
+  // "1 500,-" is a normal Czech way to write a whole amount, so only a minus before the number counts
+  if (/[-\u2212\u2013]\s*[^\d\s]*\s*\d/.test(text)) return 'The amount cannot be negative.'
+  if (/\d[\s.,]*[^\d\s.,'\u2019]\D*\d/.test(text)) return 'Enter one amount, for example 1500 or 1500.50.'
+  return null
 }
 
 /**
@@ -72,15 +74,8 @@ export function formatDealValue(
   settings?: { currency?: string; currencySymbol?: string; locale?: string }
 ): string {
   if (typeof value === 'number') return formatMoney(value, settings)
-  const numeric = parseMoneyInput(value)
-  if (numeric === 0) {
-    const symbol = (settings?.currencySymbol || OPERATOR_CONFIG.currencySymbol || '$').trim()
-    if (['$', '€', '£', '¥'].includes(symbol)) return `${symbol}0`
-    return `0 ${symbol}`
-  }
-  return formatMoney(numeric, settings)
+  return formatMoney(parseMoneyInput(value), settings)
 }
-
 
 /**
  * Returns initials from full operator name (e.g. "Oliver Seidl" -> "OS")

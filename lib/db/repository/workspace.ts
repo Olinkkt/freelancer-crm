@@ -1,7 +1,8 @@
 import { db } from '../client'
 import { ensureDbInitialized } from '../init'
-import { Deal, Contact, FollowUpItem, WorkspaceData, WorkspaceSettings } from '@/lib/crm-types'
-import { mapDealRow } from './shared'
+import { Deal, Contact, FollowUpItem, WorkspaceData } from '@/lib/crm-types'
+import { mapSettingsRow } from './settings'
+import { mapContactRow, mapDealRow } from './shared'
 
 // -------------------------------------------------------------
 // WORKSPACE AGGREGATE
@@ -24,16 +25,7 @@ export async function getWorkspaceData(): Promise<WorkspaceData> {
     if (d.contactId) dealCounts.set(d.contactId, (dealCounts.get(d.contactId) ?? 0) + 1)
   }
 
-  const contacts: Contact[] = contactRows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    phone: r.phone ?? undefined,
-    notes: r.notes ?? undefined,
-    deals: dealCounts.get(r.id) ?? 0,
-    lastTouch: r.last_touch,
-    color: r.color as Contact['color'],
-  }))
+  const contacts: Contact[] = contactRows.map((r) => ({ ...mapContactRow(r), deals: dealCounts.get(r.id) ?? 0 }))
 
   const followUps: FollowUpItem[] = followUpRows.map((r) => ({
     id: r.id,
@@ -46,23 +38,10 @@ export async function getWorkspaceData(): Promise<WorkspaceData> {
     completed: Boolean(r.completed),
   }))
 
-  const settings: WorkspaceSettings | undefined = settingsRow
-    ? {
-        operatorName: settingsRow.operator_name,
-        operatorEmail: settingsRow.operator_email,
-        operatorRole: settingsRow.operator_role,
-        currency: settingsRow.currency,
-        currencySymbol: settingsRow.currency_symbol,
-        locale: settingsRow.locale,
-        isClaimed: Boolean(settingsRow.is_claimed),
-        updatedAt: settingsRow.updated_at,
-      }
-    : undefined
-
   return {
     deals,
     contacts,
     followUps,
-    settings,
+    settings: settingsRow ? mapSettingsRow(settingsRow) : undefined,
   }
 }

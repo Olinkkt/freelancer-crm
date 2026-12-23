@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { DEAL_STAGES, OPEN_DEAL_STAGES, PM_STAGES, ACTIVE_PROJECT_STAGES, isPmStage, nextDealStage } from '@/lib/crm-types'
-import { ChecklistSchema, DealActionSchema, DealBackupSchema } from '@/lib/validations'
+import { ChecklistItemSchema, DealActionSchema, DealBackupSchema } from '@/lib/validations'
 import { buildToday } from '@/lib/home/today'
 import type { Deal } from '@/lib/crm-types'
 
@@ -46,10 +46,10 @@ describe('Deal stages', () => {
   })
 
   it('checklist items need a title and a known section', () => {
-    assert.ok(ChecklistSchema.safeParse([{ id: 'a', title: 'Logo', status: 'Done', section: 'podklady' }]).success)
-    assert.ok(ChecklistSchema.safeParse([{ id: 'a', title: 'Old item', status: 'Pending' }]).success)
-    assert.ok(!ChecklistSchema.safeParse([{ id: 'a', title: '  ', status: 'Done' }]).success)
-    assert.ok(!ChecklistSchema.safeParse([{ id: 'a', title: 'X', status: 'Done', section: 'files' }]).success)
+    assert.ok(ChecklistItemSchema.safeParse({ id: 'a', title: 'Logo', status: 'Done', section: 'podklady' }).success)
+    assert.ok(ChecklistItemSchema.safeParse({ id: 'a', title: 'Old item', status: 'Pending' }).success)
+    assert.ok(!ChecklistItemSchema.safeParse({ id: 'a', title: '  ', status: 'Done' }).success)
+    assert.ok(!ChecklistItemSchema.safeParse({ id: 'a', title: 'X', status: 'Done', section: 'files' }).success)
   })
 })
 
@@ -87,7 +87,7 @@ describe('Today home', () => {
     })
     const noNext = deal({ title: 'No next', next: '', nextDueDate: undefined })
 
-    const g = buildToday([later, today, overdue, waiting, allIn, noNext], [], [], now)
+    const g = buildToday([later, today, overdue, waiting, allIn, noNext], [], now)
     assert.deepEqual(g.due.map((i) => (i.kind === 'deal' ? i.deal.title : '')), ['Overdue', 'Today'])
     assert.deepEqual(g.waiting.map((i) => (i.kind === 'deal' ? i.deal.title : '')), ['Waiting'])
     assert.match(g.waiting[0].detail, /1 material missing: Logo/)
@@ -97,7 +97,7 @@ describe('Today home', () => {
   it('a waiting deal just sits in the waiting group, never due or missing', () => {
     const w1 = deal({ title: 'Contract', stage: 'Proposal', next: 'Waiting on client', waiting: true, nextDueDate: undefined })
     const w2 = deal({ title: 'Old date', next: 'Waiting on client', waiting: true, nextDueDate: '2026-11-01' })
-    const g = buildToday([w1, w2], [], [], now)
+    const g = buildToday([w1, w2], [], now)
     assert.equal(g.due.length, 0)
     assert.equal(g.needsYou.length, 0)
     assert.deepEqual(g.waiting.map((i) => (i.kind === 'deal' ? i.deal.title : '')), ['Contract', 'Old date'])
@@ -105,13 +105,20 @@ describe('Today home', () => {
   })
 
   it('a deal in Materials waits on the client even with an empty checklist', () => {
-    const g = buildToday([deal({ stage: 'Materials' })], [], [], now)
+    const g = buildToday([deal({ stage: 'Materials' })], [], now)
     assert.equal(g.waiting.length, 1)
   })
 
   it('shows pending follow-ups due today and hides completed ones', () => {
     const fu = (id: string, time: string) => ({ id, day: 'Later', company: 'Jana', action: 'Ping', time, tone: 'normal' as const })
-    const g = buildToday([], [fu('a', '2026-11-05'), fu('b', '2026-11-04'), fu('c', '2026-11-09')], ['b'], now)
+    const g = buildToday([], [fu('a', '2026-11-05'), { ...fu('b', '2026-11-04'), completed: true }, fu('c', '2026-11-09')], now)
     assert.deepEqual(g.due.map((i) => i.key), ['a'])
+  })
+
+  it('does not nag about a completed project, but keeps an action you set on it', () => {
+    const quiet = buildToday([deal({ stage: 'Completed', next: '', nextDueDate: undefined })], [], now)
+    assert.equal(quiet.needsYou.length + quiet.due.length + quiet.waiting.length, 0)
+    const testimonial = deal({ stage: 'Completed', next: 'Ask for a testimonial', nextDueDate: '2026-11-05' })
+    assert.equal(buildToday([testimonial], [], now).due.length, 1)
   })
 })

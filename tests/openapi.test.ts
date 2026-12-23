@@ -37,6 +37,16 @@ describe('OpenAPI spec', () => {
     }
   })
 
+  it('decodes ids in a path exactly once', () => {
+    const idOf = (path: string) => {
+      const match = matchRoute('GET', path)
+      return match && match !== 'method_not_allowed' ? match.params.id : null
+    }
+    assert.equal(idOf('/deals/50%25'), '50%')
+    assert.equal(idOf('/deals/a%2Fb'), 'a/b')
+    assert.equal(idOf('/deals/Web%20site'), 'Web site')
+  })
+
   it('every operation has a real description and an output schema', () => {
     for (const op of OPERATIONS) {
       assert.ok(op.description.length > 40, `${op.name} needs a longer description`)

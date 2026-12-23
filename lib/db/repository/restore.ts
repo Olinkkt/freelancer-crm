@@ -2,7 +2,9 @@ import { db } from '../client'
 import { ensureDbInitialized } from '../init'
 import { Deal, Contact, FollowUpItem, WorkspaceSettings } from '@/lib/crm-types'
 import { resolveDealClient } from './shared'
-import { updateWorkspaceSettings } from './settings'
+import { claimWorkspace, getWorkspaceSettings, updateWorkspaceSettings } from './settings'
+import { normalizeDueDate } from '@/lib/due-date'
+import { OPERATOR_CONFIG } from '@/lib/config'
 
 // -------------------------------------------------------------
 // WORKSPACE RESTORE / IMPORT
@@ -11,7 +13,7 @@ export async function restoreWorkspaceData(snapshot: {
   deals?: Deal[]
   contacts?: Contact[]
   followUps?: FollowUpItem[]
-  settings?: WorkspaceSettings
+  settings?: Partial<WorkspaceSettings>
 }): Promise<{
   dealsCount: number
   contactsCount: number
@@ -68,7 +70,8 @@ export async function restoreWorkspaceData(snapshot: {
             raw_amount: d.rawAmount ?? 0,
             stage: d.stage,
             next: d.next,
-            next_due_date: d.nextDueDate ?? null,
+            // Old backups may hold free text ("Tomorrow, 10:00")
+            next_due_date: normalizeDueDate(d.nextDueDate),
             waiting: d.waiting ? 1 : 0,
             waiting_since: d.waiting ? (d.waitingSince ?? now) : null,
             color: d.color ?? 'blue',
@@ -118,9 +121,25 @@ export async function restoreWorkspaceData(snapshot: {
   // Settings go through the global `db`, so they must run after the transaction
   // commits. Inside it they wait for the write lock the transaction holds and
   // deadlock the only connection.
-  if (snapshot.settings) {
-    await updateWorkspaceSettings(snapshot.settings)
-  }
+  if (snapshot.settings) await restoreSettings(snapshot.settings)
 
   return result
+}
+
+/** Restoring onto a new install also claims it, but only under a name the backup really has */
+async function restoreSettings(settings: Partial<WorkspaceSettings>): Promise<void> {
+  if (await getWorkspaceSettings()) {
+    await updateWorkspaceSettings(settings)
+    return
+  }
+  const { operatorName, operatorEmail } = settings
+  if (!operatorName || !operatorEmail) return
+  await claimWorkspace({
+    operatorName,
+    operatorEmail,
+    operatorRole: settings.operatorRole,
+    currency: settings.currency || OPERATOR_CONFIG.currency,
+    currencySymbol: settings.currencySymbol || OPERATOR_CONFIG.currencySymbol,
+    locale: settings.locale || OPERATOR_CONFIG.locale,
+  })
 }

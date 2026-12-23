@@ -1,17 +1,18 @@
 import { db } from '../client'
 import { ensureDbInitialized } from '../init'
 import { FollowUpItem } from '@/lib/crm-types'
-import { generateId } from './shared'
+import { generateId } from '@/lib/id'
 
 // -------------------------------------------------------------
 // FOLLOW-UPS REPOSITORY
 // -------------------------------------------------------------
-export async function toggleFollowUp(id: string): Promise<boolean> {
+/** Whether it is completed now; null when it does not exist */
+export async function toggleFollowUp(id: string): Promise<boolean | null> {
   await ensureDbInitialized()
 
   const existing = await db.selectFrom('follow_ups').select('completed').where('id', '=', id).executeTakeFirst()
 
-  if (!existing) return false
+  if (!existing) return null
 
   const newStatus = existing.completed === 1 ? 0 : 1
 
@@ -64,9 +65,9 @@ export async function syncTodos(
   return created
 }
 
-export async function updateFollowUp(followUp: FollowUpItem): Promise<FollowUpItem> {
+export async function updateFollowUp(followUp: FollowUpItem): Promise<FollowUpItem | null> {
   await ensureDbInitialized()
-  await db
+  const result = await db
     .updateTable('follow_ups')
     .set({
       company: followUp.company,
@@ -76,8 +77,8 @@ export async function updateFollowUp(followUp: FollowUpItem): Promise<FollowUpIt
       tone: followUp.tone || 'normal',
     })
     .where('id', '=', followUp.id)
-    .execute()
-  return followUp
+    .executeTakeFirst()
+  return Number(result.numUpdatedRows) ? followUp : null
 }
 
 export async function deleteFollowUp(id: string): Promise<boolean> {

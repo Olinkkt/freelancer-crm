@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, FileText, RefreshCw } from 'lucide-react'
 import {
   connectInvoicerAction,
@@ -8,16 +8,10 @@ import {
   getInvoicerStatusAction,
   syncInvoicerNowAction,
 } from '@/app/actions/invoicer'
+import { CARD, SettingsHeader, formatWhen } from '@/components/settings/parts'
+import { Field, FormError, INPUT } from '@/components/ui/form'
+import { errorMessage, unwrap } from '@/lib/action-result'
 import type { InvoicerStatus, SyncSummary } from '@/lib/invoicer/sync'
-
-const CARD = 'bg-white border border-[#e4e7ec] rounded-xl shadow-[rgba(28,40,64,0.04)_0px_2px_4px_-1px]'
-const INPUT = 'w-full border border-[#dce0e8] rounded-md px-3 py-2 text-[13px] outline-none focus:border-[#266df0]'
-
-function formatWhen(iso?: string | null) {
-  if (!iso) return 'never'
-  const d = new Date(iso)
-  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
 
 function describe(s: SyncSummary) {
   const parts = [
@@ -39,56 +33,57 @@ export function InvoicerSettings() {
   const [result, setResult] = useState<string | null>(null)
 
   useEffect(() => {
-    getInvoicerStatusAction()
+    unwrap(getInvoicerStatusAction())
       .then(setStatus)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load'))
+      .catch((err) => setError(errorMessage(err, 'Failed to load the Invoicer connection')))
   }, [])
 
-  const connect = async (e: React.FormEvent) => {
+  const run = async (kind: NonNullable<typeof busy>, work: () => Promise<void>) => {
+    if (busy) return
+    setBusy(kind)
+    setError(null)
+    setResult(null)
+    try {
+      await work()
+    } catch (err) {
+      setError(errorMessage(err, 'The Invoicer request failed'))
+      // A failed sync is recorded on the connection: show its new state
+      await unwrap(getInvoicerStatusAction()).then(setStatus, () => {})
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const connect = (e: FormEvent) => {
     e.preventDefault()
-    if (!url.trim() || !token.trim() || busy) return
-    setBusy('connect')
-    setError(null)
-    setResult(null)
-    const res = await connectInvoicerAction(url, token)
-    setBusy(null)
-    if (!res.ok) return setError(res.error)
-    setToken('')
-    setStatus(res.status)
-    setResult(`Connected. ${describe(res.summary)}.`)
+    if (!url.trim() || !token.trim()) return
+    run('connect', async () => {
+      const { status, summary } = await unwrap(connectInvoicerAction(url, token))
+      setToken('')
+      setStatus(status)
+      setResult(`Connected. ${describe(summary)}.`)
+    })
   }
 
-  const syncNow = async () => {
-    setBusy('sync')
-    setError(null)
-    setResult(null)
-    const res = await syncInvoicerNowAction()
-    setBusy(null)
-    setStatus(res.status)
-    if (!res.ok) return setError(res.error)
-    setResult(`${describe(res.summary)}.`)
-  }
+  const syncNow = () =>
+    run('sync', async () => {
+      const { status, summary } = await unwrap(syncInvoicerNowAction())
+      setStatus(status)
+      setResult(`${describe(summary)}.`)
+    })
 
-  const disconnect = async () => {
+  const disconnect = () => {
     if (!window.confirm('Disconnect the Invoicer? Clients already there stay. New CRM changes stop syncing.')) return
-    setBusy('disconnect')
-    setResult(null)
-    setStatus(await disconnectInvoicerAction())
-    setBusy(null)
+    run('disconnect', async () => setStatus(await unwrap(disconnectInvoicerAction())))
   }
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[#e4e7ec]">
-        <div>
-          <h3 className="text-[16px] font-semibold text-[#1c1d1f] tracking-tight">Invoicer</h3>
-          <p className="text-[13px] text-[#6f7988] mt-0.5">
-            Clients you add or edit here appear in the Invoicer. One way only: changes made in the Invoicer never come back.
-          </p>
-        </div>
-      </div>
+      <SettingsHeader title="Invoicer">
+        Clients you add or edit here appear in the Invoicer. One way only: changes made in the Invoicer never come back.
+      </SettingsHeader>
 
-      {error && <p className="text-[13px] text-[#c4321f]">{error}</p>}
+      <FormError>{error}</FormError>
       {result && <p className="text-[13px] text-[#1c1d1f]">{result}</p>}
 
       {status === null ? null : status.connected ? (
@@ -99,11 +94,11 @@ export function InvoicerSettings() {
                 <span className={`w-[7px] h-[7px] rounded-full shrink-0 ${status.lastError ? 'bg-[#c4321f]' : 'bg-[#50b884]'}`} />
                 <span className="text-[14px] font-medium text-[#1c1d1f]">{status.lastError ? 'Last sync failed' : 'Connected'}</span>
               </div>
-              <p className="text-[12px] text-[#6f7988] mt-1">
+              <p className="text-[12px] text-slate-600 mt-1">
                 <a href={status.url} target="_blank" rel="noreferrer" className="text-[#266df0] hover:underline">
                   {status.url}
                 </a>{' '}
-                · token <span className="font-mono">{status.tokenPrefix}</span> · last sync {formatWhen(status.lastSyncAt)}
+                · token <span className="font-mono">{status.tokenPrefix}</span> · last sync {formatWhen(status.lastSyncAt, true)}
               </p>
               {status.lastError && <p className="text-[12px] text-[#c4321f] mt-1">{status.lastError}</p>}
             </div>
@@ -118,7 +113,7 @@ export function InvoicerSettings() {
             </div>
           </div>
           <div className="p-5 flex items-center gap-3 text-[13px] text-[#505967]">
-            <FileText size={16} className="text-[#6f7988] shrink-0" />
+            <FileText size={16} className="text-slate-600 shrink-0" />
             <span>
               {status.linkedClients} of {status.totalClients} client{status.totalClients === 1 ? '' : 's'} linked. Name, email and phone are
               kept in step; billing address, IČO and DIČ stay in the Invoicer.
@@ -128,12 +123,10 @@ export function InvoicerSettings() {
       ) : (
         <form onSubmit={connect} className={`${CARD} p-5 space-y-4`}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="min-w-0">
-              <span className="text-[12px] text-[#6f7988] block mb-1">Invoicer address</span>
+            <Field label="Invoicer address">
               <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://localhost:3100" className={INPUT} />
-            </label>
-            <label className="min-w-0">
-              <span className="text-[12px] text-[#6f7988] block mb-1">Invoicer API token</span>
+            </Field>
+            <Field label="Invoicer API token">
               <input
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
@@ -142,10 +135,10 @@ export function InvoicerSettings() {
                 placeholder="finv_…"
                 className={`${INPUT} font-mono`}
               />
-            </label>
+            </Field>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-[12px] text-[#6f7988]">
+            <p className="text-[12px] text-slate-600">
               In the Invoicer: Settings → API → create a token with <strong className="font-medium text-[#1c1d1f]">Can make changes</strong>.
             </p>
             <button type="submit" disabled={!url.trim() || !token.trim() || !!busy} className="primary-button text-[12px] py-2 px-4 min-h-0 disabled:opacity-50 shrink-0">

@@ -13,7 +13,7 @@ export type ShortcutId =
   | 'goClients'
   | 'goSettings'
 
-export interface ShortcutDef {
+interface ShortcutDef {
   id: ShortcutId
   section: string
   label: string

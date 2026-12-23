@@ -4,14 +4,14 @@ import React, { useState, useRef, useEffect, useMemo, useId } from 'react'
 import { ChevronDown, X, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-export interface ComboboxOption {
+interface ComboboxOption {
   id?: string
   label: string
   value?: string
   sublabel?: string
 }
 
-export interface ComboboxProps {
+interface ComboboxProps {
   value: string
   onChange: (value: string) => void
   options: ComboboxOption[]
@@ -170,14 +170,14 @@ export function Combobox({
           onKeyDown={handleKeyDown}
           className={cn(
             'w-full h-10 pl-3 pr-14 border border-[#e4e7ec] rounded-[10px] text-[13px] text-[#1c1d1f]',
-            'placeholder:text-[#9fa1a7] bg-white transition-all',
+            'placeholder:text-slate-700 bg-white transition-all',
             'focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15',
-            disabled && 'bg-[#f8f9fa] text-[#8f99a8] cursor-not-allowed',
+            disabled && 'bg-[#f8f9fa] text-slate-700 cursor-not-allowed',
             className
           )}
         />
 
-        <div className="absolute right-2 flex items-center gap-0.5 text-[#8f99a8]">
+        <div className="absolute right-2 flex items-center gap-0.5 text-slate-700">
           {value && !disabled && (
             <button
               type="button"
@@ -238,7 +238,7 @@ export function Combobox({
                   <div className="flex flex-col min-w-0 pr-2">
                     <span className="truncate">{opt.label}</span>
                     {opt.sublabel && (
-                      <span className="text-[11px] text-[#8f99a8] truncate">
+                      <span className="text-[11px] text-slate-700 truncate">
                         {opt.sublabel}
                       </span>
                     )}
@@ -250,7 +250,7 @@ export function Combobox({
               )
             })
           ) : (
-            <li className="px-3 py-2.5 text-center text-[12px] text-[#8f99a8]">
+            <li className="px-3 py-2.5 text-center text-[12px] text-slate-700">
               {value.trim() ? (
                 <span>
                   No matching options (using &ldquo;<strong className="text-[#1c1d1f]">{value}</strong>&rdquo;)

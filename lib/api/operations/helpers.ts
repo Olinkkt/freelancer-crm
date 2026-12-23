@@ -1,4 +1,3 @@
-import crypto from 'crypto'
 import { z } from 'zod'
 import * as repo from '@/lib/db/repository'
 import { type Contact, type Deal, type DeliverableItem, type InvoiceMilestone } from '@/lib/crm-types'
@@ -8,8 +7,7 @@ import { type TodayItem } from '@/lib/home/today'
 import { ApiError, notFound } from '../errors'
 import { type OperationContext } from '../registry'
 
-export const newId = (prefix: string) => `${prefix}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`
-export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
 export async function moneySettings() {
   return (await repo.getWorkspaceSettings()) ?? OPERATOR_CONFIG
@@ -44,11 +42,13 @@ export function assertNextActionRule(deal: Deal) {
   }
 }
 
+const FIND_DEAL_HINT = 'Call search or list_deals to find the deal id. Writes need the exact id.'
+
 /** Writes need the exact id; reads also accept a title or slug */
 export async function loadDeal(id: string, exact: boolean): Promise<Deal> {
   const deal = await repo.getDealById(id)
   if (!deal || (exact && deal.id !== id)) {
-    throw notFound('Deal', id, 'Call search or list_deals to find the deal id. Writes need the exact id.')
+    throw notFound('Deal', id, FIND_DEAL_HINT)
   }
   return deal
 }
@@ -61,8 +61,8 @@ export async function loadClient(id: string): Promise<Contact> {
 }
 
 /**
- * Load a deal, apply a change, enforce the rules, then save (unless dry run)
- * and record before/after for the audit log.
+ * Apply a change to a deal, enforce the rules, save it (unless dry run) and record
+ * before/after for the audit log. `change` may edit the deal it is given.
  */
 export async function mutateDeal(
   ctx: OperationContext,
@@ -70,23 +70,22 @@ export async function mutateDeal(
   change: (deal: Deal) => Deal | Promise<Deal>,
   opts: { checkNextAction?: boolean } = {}
 ): Promise<Deal> {
-  const before = await loadDeal(id, true)
-  const next = await change(clone(before))
-  if (opts.checkNextAction) assertNextActionRule(next)
-  if (ctx.dryRun) {
-    ctx.record({ entityType: 'deal', entityId: id, before, after: next })
+  const apply = async (deal: Deal) => {
+    const next = await change(deal)
+    if (opts.checkNextAction) assertNextActionRule(next)
     return next
   }
+  if (ctx.dryRun) {
+    const before = await loadDeal(id, true)
+    const after = await apply(clone(before))
+    ctx.record({ entityType: 'deal', entityId: id, before, after })
+    return after
+  }
 
-  const saved = await repo.updateDeal(next)
-  if (!saved) throw notFound('Deal', id)
-  const after = (await repo.getDealById(id)) ?? saved
-  ctx.record({ entityType: 'deal', entityId: id, before, after })
-  return after
-}
-
-export function taskStatusFor(column: string): DeliverableItem['status'] {
-  return column === 'done' ? 'Done' : 'Pending'
+  const saved = await repo.changeDeal(id, apply)
+  if (!saved) throw notFound('Deal', id, FIND_DEAL_HINT)
+  ctx.record({ entityType: 'deal', entityId: id, ...saved })
+  return saved.after
 }
 
 export function findTask(deal: Deal, taskId: string): DeliverableItem {
@@ -101,8 +100,8 @@ export function findInvoice(deal: Deal, invoiceId: string): InvoiceMilestone {
   return inv
 }
 
-export const encodeCursor = (offset: number) => Buffer.from(JSON.stringify({ o: offset })).toString('base64url')
-export function decodeCursor(cursor?: string): number {
+const encodeCursor = (offset: number) => Buffer.from(JSON.stringify({ o: offset })).toString('base64url')
+function decodeCursor(cursor?: string): number {
   if (!cursor) return 0
   try {
     const { o } = JSON.parse(Buffer.from(cursor, 'base64url').toString())

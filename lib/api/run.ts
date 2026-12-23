@@ -1,14 +1,15 @@
+import crypto from 'crypto'
 import { findIdempotentResponse, writeAuditEntry } from '@/lib/db/api-tokens'
 import { principalTokenId, requireScope, type Principal } from './auth'
 import { operationInput, type AuditRecord, type Operation } from './registry'
 
-export interface RunOptions {
+interface RunOptions {
   principal: Principal
   via: 'rest' | 'mcp'
   idempotencyKey?: string
 }
 
-export interface RunResult {
+interface RunResult {
   result: unknown
   dryRun: boolean
   /** The response was replayed from an earlier call with the same Idempotency-Key */
@@ -28,8 +29,9 @@ export async function runOperation(op: Operation, rawInput: unknown, opts: RunOp
 
   const tokenId = principalTokenId(opts.principal)
   const key = op.scope === 'write' && !dryRun ? opts.idempotencyKey?.trim().slice(0, 200) || undefined : undefined
+  const requestHash = crypto.createHash('sha256').update(JSON.stringify(parsed)).digest('hex')
   if (key) {
-    const prior = await findIdempotentResponse({ tokenId, key, operation: op.name })
+    const prior = await findIdempotentResponse({ tokenId, key, operation: op.name, requestHash })
     if (prior.found) return { result: prior.response, dryRun: false, replayed: true }
   }
 
@@ -57,6 +59,7 @@ export async function runOperation(op: Operation, rawInput: unknown, opts: RunOp
         // Only the first row carries the key and response, so a retry replays once
         idempotencyKey: i === 0 ? key : undefined,
         response: i === 0 && key ? result : undefined,
+        requestHash: i === 0 && key ? requestHash : undefined,
       })
     }
   }

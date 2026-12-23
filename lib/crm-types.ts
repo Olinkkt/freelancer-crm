@@ -46,6 +46,16 @@ export function nextDealStage(stage: DealStage): DealStage | null {
   return i === -1 || i === DEAL_STAGES.length - 1 ? null : DEAL_STAGES[i + 1]
 }
 
+/**
+ * A deal moved to a stage. Closed = contract signed; the next action and tasks carry
+ * over into project work. A completed project has nothing left to do, so its leftover
+ * next action goes.
+ */
+export function withStage(deal: Deal, stage: DealStage): Deal {
+  if (stage !== 'Completed' || deal.stage === 'Completed') return { ...deal, stage }
+  return { ...deal, stage, next: '', nextDueDate: undefined, waiting: false, waitingSince: undefined }
+}
+
 /** One-line meaning of each stage, for helper copy */
 export const DEAL_STAGE_HINTS: Record<DealStage, string> = {
   Lead: 'First contact',
@@ -166,7 +176,6 @@ export interface WorkspaceSettings {
   currencySymbol: string
   locale: string
   isClaimed: boolean
-  calendarFeedToken?: string
   updatedAt?: string
 }
 

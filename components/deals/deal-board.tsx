@@ -4,50 +4,31 @@ import { useState } from 'react'
 import { AlignLeft, Check, Plus, X } from 'lucide-react'
 import { TaskModal } from '@/components/deals/task-modal'
 import { BOARD_COLUMNS, BoardColumnId, DeliverableItem, cardColumn } from '@/lib/crm-types'
+import { generateId } from '@/lib/id'
+import { taskStatusFor, type TaskChange } from '@/lib/tasks'
 
 interface DealBoardProps {
   items: DeliverableItem[]
-  onChange: (items: DeliverableItem[]) => void
+  onChange: (change: TaskChange) => void
 }
 
-/** Trello-style task board for one deal: To do → Waiting → Blocked → Done. Drag cards between columns. */
+/** Trello-style task board for one deal: To do → Waiting → Blocked → Done. Drag cards between columns, or pick the column in the card. */
 export function DealBoard({ items, onChange }: DealBoardProps) {
   const [dragId, setDragId] = useState<string | null>(null)
   const [overCol, setOverCol] = useState<BoardColumnId | null>(null)
   const [addingIn, setAddingIn] = useState<BoardColumnId | null>(null)
   const [draft, setDraft] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
-  const openCard = items.find((i) => i.id === openId) ?? null
+  const openCard = items.find((i) => i.id === openId)
 
-  const moveCard = (id: string, col: BoardColumnId, beforeId?: string) => {
-    const card = items.find((i) => i.id === id)
-    if (!card) return
-    const moved: DeliverableItem = { ...card, column: col, status: col === 'done' ? 'Done' : 'Pending' }
-    const rest = items.filter((i) => i.id !== id)
-    const at = beforeId ? rest.findIndex((i) => i.id === beforeId) : -1
-    if (at === -1) {
-      // append after the last card of that column
-      let last = -1
-      rest.forEach((i, idx) => cardColumn(i) === col && (last = idx))
-      rest.splice(last + 1, 0, moved)
-    } else {
-      rest.splice(at, 0, moved)
-    }
-    onChange(rest)
-  }
+  const moveCard = (id: string, column: BoardColumnId, beforeId?: string) =>
+    onChange({ type: 'move', id, column, beforeId })
 
-  const addCard = (col: BoardColumnId) => {
+  const addCard = (column: BoardColumnId) => {
     const title = draft.trim()
-    if (!title) return setAddingIn(null)
-    const card: DeliverableItem = {
-      id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title,
-      column: col,
-      status: col === 'done' ? 'Done' : 'Pending',
-    }
-    onChange([...items, card])
     setDraft('')
     setAddingIn(null)
+    if (title) onChange({ type: 'add', task: { id: generateId('task'), title, column, status: taskStatusFor(column) } })
   }
 
   return (
@@ -91,7 +72,10 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                     setOverCol(null)
                   }}
                   onDragOver={(e) => {
-                    if (dragId && dragId !== card.id) e.stopPropagation(), e.preventDefault(), setOverCol(col.id)
+                    if (!dragId || dragId === card.id) return
+                    e.stopPropagation()
+                    e.preventDefault()
+                    setOverCol(col.id)
                   }}
                   onDrop={(e) => {
                     e.preventDefault()
@@ -112,7 +96,17 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                   >
                     <Check size={11} strokeWidth={3} />
                   </button>
-                  <span className="board-card-body">
+                  {/* Not a <button>: Firefox won't start a drag from one */}
+                  <span
+                    className="board-card-body"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return
+                      e.preventDefault()
+                      setOpenId(card.id)
+                    }}
+                  >
                     <span className={col.id === 'done' ? 'done' : ''}>{card.title}</span>
                     {card.description?.trim() && <AlignLeft size={13} className="board-card-icon" aria-label="Has description" />}
                   </span>
@@ -122,7 +116,7 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                     aria-label="Delete card"
                     onClick={(e) => {
                       e.stopPropagation()
-                      onChange(items.filter((i) => i.id !== card.id))
+                      if (window.confirm(`Delete "${card.title}"?`)) onChange({ type: 'delete', id: card.id })
                     }}
                   >
                     <X size={12} />
@@ -195,11 +189,14 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
           </div>
         )
       })}
-      <TaskModal
-        card={openCard}
-        onClose={() => setOpenId(null)}
-        onChange={(patch) => openCard && onChange(items.map((i) => (i.id === openCard.id ? { ...i, ...patch } : i)))}
-      />
+      {openCard && (
+        <TaskModal
+          card={openCard}
+          onClose={() => setOpenId(null)}
+          onEdit={(fields) => onChange({ type: 'edit', id: openCard.id, ...fields })}
+          onMove={(column) => moveCard(openCard.id, column)}
+        />
+      )}
     </section>
   )
 }

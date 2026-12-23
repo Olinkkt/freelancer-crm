@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { CirclePlus } from 'lucide-react'
 import { DealList } from '@/components/deals/deal-list'
 import { formatMoney } from '@/lib/config'
-import { Deal, OPEN_DEAL_STAGES, WorkspaceSettings, isPmStage } from '@/lib/crm-types'
+import { ACTIVE_PROJECT_STAGES, Deal, OPEN_DEAL_STAGES, WorkspaceSettings } from '@/lib/crm-types'
 import { pipelineAmount } from '@/lib/pipeline'
 
 type ListProps = ComponentProps<typeof DealList>
@@ -30,9 +30,7 @@ export function DealsView({
 }: Props) {
   const openDeals = deals.filter((d) => OPEN_DEAL_STAGES.includes(d.stage))
   const closingDeals = deals.filter((d) => d.stage === 'Proposal')
-  // Closed = contract signed, so every PM stage (Closed…Completed) counts as closed
-  const wonDealsCount = deals.filter((d) => isPmStage(d.stage)).length
-  const winRate = deals.length > 0 ? `${Math.round((wonDealsCount / deals.length) * 100)}%` : '0%'
+  const projects = deals.filter((d) => ACTIVE_PROJECT_STAGES.includes(d.stage))
   const totalPipelineAmount = pipelineAmount(openDeals)
   const expectedCloseAmount = pipelineAmount(closingDeals)
 
@@ -66,7 +64,7 @@ export function DealsView({
             {formatMoney(totalPipelineAmount, settings)}
           </strong>
           <small>
-            {deals.length === 0 ? 'No active pipeline' : `Across ${deals.length} deal${deals.length === 1 ? '' : 's'} in total`}
+            Across {openDeals.length} open deal{openDeals.length === 1 ? '' : 's'}
           </small>
         </div>
         <div>
@@ -79,9 +77,11 @@ export function DealsView({
           </small>
         </div>
         <div>
-          <span className="metric-label">Close rate</span>
-          <strong>{winRate}</strong>
-          <small>Closed / total</small>
+          <span className="metric-label">Active projects</span>
+          <strong className="tabular-nums">{formatMoney(pipelineAmount(projects), settings)}</strong>
+          <small>
+            {projects.length} signed, not completed
+          </small>
         </div>
       </section>
 

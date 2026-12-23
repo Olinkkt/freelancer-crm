@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import { type DeliverableItem } from '@/lib/crm-types'
+import { applyTaskChange, MAX_TASKS, taskStatusFor } from '@/lib/tasks'
+import { generateId } from '@/lib/id'
 import { ApiError } from '../errors'
 import { defineOperation } from '../registry'
 import { BoardColumnSchema, DealSchema, DeletedSchema, DueDateInput, TaskSchema } from '../schemas'
-import { newId, parseDue, mutateDeal, taskStatusFor, findTask, DealId } from './helpers'
+import { parseDue, mutateDeal, findTask, DealId } from './helpers'
 
 export const addTask = defineOperation({
   name: 'add_task',
@@ -24,19 +26,19 @@ export const addTask = defineOperation({
   example: { id: 'deal-123', title: 'Homepage design', column: 'todo' },
   async handler(input, ctx) {
     const task: DeliverableItem = {
-      id: newId('task'),
+      id: generateId('task'),
       title: input.title,
       description: input.description,
       status: taskStatusFor(input.column),
-      column: input.column as DeliverableItem['column'],
+      column: input.column,
       section: input.section,
       dueDate: parseDue(input.dueDate, 'dueDate'),
     }
     const deal = await mutateDeal(ctx, input.id, (d) => {
-      if ((d.deliverables?.length ?? 0) >= 200) {
-        throw new ApiError('validation_failed', 'A deal can hold at most 200 tasks')
+      if ((d.deliverables?.length ?? 0) >= MAX_TASKS) {
+        throw new ApiError('validation_failed', `A deal can hold at most ${MAX_TASKS} tasks`)
       }
-      d.deliverables = [...(d.deliverables ?? []), task]
+      d.deliverables = applyTaskChange(d.deliverables ?? [], { type: 'add', task })
       return d
     })
     return { task, deal }
@@ -69,7 +71,7 @@ export const updateTask = defineOperation({
       if (input.title !== undefined) task.title = input.title
       if (input.description !== undefined) task.description = input.description
       if (input.column !== undefined) {
-        task.column = input.column as DeliverableItem['column']
+        task.column = input.column
         task.status = taskStatusFor(input.column)
       }
       if (input.dueDate !== undefined) task.dueDate = parseDue(input.dueDate, 'dueDate')
@@ -93,13 +95,9 @@ export const deleteTask = defineOperation({
   async handler(input, ctx) {
     await mutateDeal(ctx, input.id, (d) => {
       findTask(d, input.taskId)
-      d.deliverables = (d.deliverables ?? []).filter((t) => t.id !== input.taskId)
+      d.deliverables = applyTaskChange(d.deliverables ?? [], { type: 'delete', id: input.taskId })
       return d
     })
     return { id: input.taskId, deleted: !ctx.dryRun }
   },
 })
-
-// -------------------------------------------------------------
-// Invoices
-// -------------------------------------------------------------

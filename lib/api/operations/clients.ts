@@ -107,7 +107,3 @@ export const deleteClient = defineOperation({
     return { id, deleted: true }
   },
 })
-
-// -------------------------------------------------------------
-// Follow-ups (REST only; deal next actions cover most needs)
-// -------------------------------------------------------------

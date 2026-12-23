@@ -1,5 +1,6 @@
 import { Deal } from '@/lib/crm-types'
-import { resolveEventDates } from '@/lib/calendar/web-links'
+import { getDateString } from '@/lib/date-utils'
+import { addDays, normalizeDueDate } from '@/lib/due-date'
 
 /**
  * Escapes characters with special meaning in iCalendar format per RFC 5545 Section 3.3.11.
@@ -58,7 +59,7 @@ export function formatIcsDateOnly(dateStr: string): string {
   return dateStr.replace(/-/g, '').slice(0, 8)
 }
 
-export interface IcsCalendarOptions {
+interface IcsCalendarOptions {
   calendarName?: string
   calendarDescription?: string
   deals?: Deal[]
@@ -91,11 +92,12 @@ export function generateIcsCalendar(options: IcsCalendarOptions = {}): string {
   // 1. Process Deals with upcoming milestones
   for (const deal of deals) {
     // A deal waiting on the client has no next action to show, even if an old one is still stored
-    if (deal.waiting || !deal.next || !deal.nextDueDate || deal.nextDueDate === 'Done') {
-      continue
-    }
+    const due = normalizeDueDate(deal.nextDueDate, now)
+    if (deal.waiting || !deal.next || !due) continue
 
-    const { start, end } = resolveEventDates(deal.nextDueDate)
+    // All-day event; DTEND is the day after, as RFC 5545 wants it
+    const [y, m, d] = due.split('-').map(Number)
+    const dayAfter = getDateString(addDays(new Date(y, m - 1, d), 1))
     const uid = `deal-milestone-${deal.id}@freelancercrm.local`
     const summary = `Milestone: ${deal.next} (${deal.contactName})`
     const descriptionLines: string[] = [
@@ -110,14 +112,8 @@ export function generateIcsCalendar(options: IcsCalendarOptions = {}): string {
     lines.push(`UID:${uid}`)
     lines.push(`DTSTAMP:${dtstamp}`)
 
-    if (start.date && end.date) {
-      lines.push(`DTSTART;VALUE=DATE:${formatIcsDateOnly(start.date)}`)
-      lines.push(`DTEND;VALUE=DATE:${formatIcsDateOnly(end.date)}`)
-    } else {
-      lines.push(`DTSTART:${formatIcsUtcDateTime(start.dateTime || now)}`)
-      lines.push(`DTEND:${formatIcsUtcDateTime(end.dateTime || now)}`)
-    }
-
+    lines.push(`DTSTART;VALUE=DATE:${formatIcsDateOnly(due)}`)
+    lines.push(`DTEND;VALUE=DATE:${formatIcsDateOnly(dayAfter)}`)
     lines.push(`SUMMARY:${escapeIcsText(summary)}`)
     lines.push(`DESCRIPTION:${escapeIcsText(descriptionLines.join('\n'))}`)
     lines.push('STATUS:CONFIRMED')

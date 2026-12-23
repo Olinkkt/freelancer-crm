@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BOARD_COLUMNS, DEAL_STAGES } from '@/lib/crm-types'
+import { BOARD_COLUMNS, type BoardColumnId, DEAL_STAGES } from '@/lib/crm-types'
 import { ChecklistItemSchema, InvoiceSchema } from '@/lib/validations'
 import { API_ERROR_CODES } from './errors'
 
@@ -17,7 +17,7 @@ export const StageSchema = z.enum(DEAL_STAGES).meta({
 export const ColorSchema = z.enum(['blue', 'violet', 'amber', 'green'])
 
 export const BoardColumnSchema = z
-  .enum(BOARD_COLUMNS.map((c) => c.id) as [string, ...string[]])
+  .enum(BOARD_COLUMNS.map((c) => c.id) as [BoardColumnId, ...BoardColumnId[]])
   .describe('Task board column: todo, waiting, blocked, done')
 
 export const TaskSchema = ChecklistItemSchema.meta({

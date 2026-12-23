@@ -19,7 +19,7 @@ export interface ApiToken {
   revokedAt?: string
 }
 
-export interface AuditEntry {
+interface AuditEntry {
   id: string
   at: string
   tokenId?: string
@@ -137,7 +137,9 @@ const fromJson = (v: string | null) => {
   }
 }
 
-export async function writeAuditEntry(entry: Omit<AuditEntry, 'id' | 'at'> & { response?: unknown }): Promise<void> {
+export async function writeAuditEntry(
+  entry: Omit<AuditEntry, 'id' | 'at'> & { response?: unknown; requestHash?: string }
+): Promise<void> {
   await ensureDbInitialized()
   await db
     .insertInto('api_audit_log')
@@ -154,6 +156,7 @@ export async function writeAuditEntry(entry: Omit<AuditEntry, 'id' | 'at'> & { r
       dry_run: entry.dryRun ? 1 : 0,
       idempotency_key: entry.idempotencyKey ?? null,
       response: toJson(entry.response),
+      request_hash: entry.requestHash ?? null,
     })
     .execute()
 }
@@ -166,19 +169,21 @@ export async function findIdempotentResponse(params: {
   tokenId: string | null
   key: string
   operation: string
+  requestHash: string
 }): Promise<{ found: true; response: unknown } | { found: false }> {
   await ensureDbInitialized()
   const since = new Date(Date.now() - IDEMPOTENCY_TTL_MS).toISOString()
   let q = db
     .selectFrom('api_audit_log')
-    .select(['response', 'operation'])
+    .select(['response', 'operation', 'request_hash'])
     .where('idempotency_key', '=', params.key)
     .where('at', '>=', since)
     .where('dry_run', '=', 0)
   q = params.tokenId ? q.where('token_id', '=', params.tokenId) : q.where('token_id', 'is', null)
   const row = await q.orderBy('at', 'desc').executeTakeFirst()
   if (!row) return { found: false }
-  if (row.operation !== params.operation) {
+  // Rows written before v19 have no hash
+  if (row.operation !== params.operation || (row.request_hash && row.request_hash !== params.requestHash)) {
     throw new IdempotencyConflictError()
   }
   return { found: true, response: fromJson(row.response) }
@@ -186,7 +191,7 @@ export async function findIdempotentResponse(params: {
 
 export class IdempotencyConflictError extends Error {
   constructor() {
-    super('This Idempotency-Key was already used for a different operation')
+    super('This Idempotency-Key was already used for a different request')
     this.name = 'IdempotencyConflictError'
   }
 }

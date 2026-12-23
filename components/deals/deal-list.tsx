@@ -6,17 +6,17 @@ import { Search, CirclePlus, ExternalLink, Edit3, Trash2, Clock, WalletCards, Fi
 import { Deal, DealStage, DEAL_STAGES, DEAL_STAGE_HINTS, OPEN_DEAL_STAGES, PM_STAGES, isPmStage, nextActionLabel, nextDealStage, WorkspaceSettings } from '@/lib/crm-types'
 import { RowActionMenu } from '@/components/ui/row-action-menu'
 import { formatDealValue } from '@/lib/config'
+import { matchesSearch } from '@/lib/search'
 
 interface DealListProps {
   deals: Deal[]
   onOpenDeal: (deal: Deal) => void
   onAddDealClick: () => void
   onMoveDealStage: (dealId: string, newStage: DealStage) => void
-  onDeleteDeal?: (dealId: string) => void
-  onEditDeal?: (deal: Deal) => void
-  /** Open this deal's notes (⌘K scratchpad) */
-  onOpenNotes?: (deal: Deal) => void
-  settings?: WorkspaceSettings
+  onDeleteDeal: (dealId: string) => void
+  onEditDeal: (deal: Deal) => void
+  onOpenNotes: (deal: Deal) => void
+  settings: WorkspaceSettings
 }
 
 /** Deals is the CRM list: one tab per open stage, and every signed deal under "In PM" */
@@ -55,16 +55,9 @@ export function DealList({
   }, [deals])
 
   const visibleDeals = useMemo(() => {
-    const q = query.trim().toLowerCase()
     return deals
       .filter((d) => stageFilter === 'All' || (stageFilter === 'PM' ? isPmStage(d.stage) : d.stage === stageFilter))
-      .filter(
-        (d) =>
-          !q ||
-          d.title.toLowerCase().includes(q) ||
-          d.contactName.toLowerCase().includes(q) ||
-          (d.next || '').toLowerCase().includes(q)
-      )
+      .filter((d) => matchesSearch(query, [d.title, d.contactName, d.next]))
       // Stable sort: pipeline order, newest first within a stage (input is newest first)
       .map((d, i) => ({ d, i }))
       .sort((a, b) => stageRank(a.d.stage) - stageRank(b.d.stage) || a.i - b.i)
@@ -121,7 +114,7 @@ export function DealList({
             onClick={() => setStageFilter(f.key)}
             title={FILTER_HINTS[f.key]}
           >
-            {f.label} <span className="text-[#8f99a8] font-mono">{f.count}</span>
+            {f.label} <span className="text-slate-600 font-mono">{f.count}</span>
           </button>
         ))}
       </div>
@@ -137,11 +130,11 @@ export function DealList({
 
         {deals.length === 0 ? (
           <div className="py-12 px-4 text-center">
-            <div className="w-10 h-10 rounded-full bg-[#f4f5f6] text-[#8f99a8] flex items-center justify-center mx-auto mb-2.5">
+            <div className="w-10 h-10 rounded-full bg-[#f4f5f6] text-slate-600 flex items-center justify-center mx-auto mb-2.5">
               <WalletCards size={18} />
             </div>
             <h3 className="text-[13px] font-semibold text-[#1c1d1f] mb-1">No deals yet</h3>
-            <p className="text-[11px] text-[#8f99a8] mb-3">Add a deal for one of your clients.</p>
+            <p className="text-[11px] text-slate-600 mb-3">Add a deal for one of your clients.</p>
             <button
               type="button"
               onClick={onAddDealClick}
@@ -160,107 +153,116 @@ export function DealList({
                 : `No deals in ${stageFilter}.`}
           </div>
         ) : (
-          <div>
-          {visibleDeals.map((deal) => (
-            <div
+          visibleDeals.map((deal) => (
+            <DealRow
               key={deal.id}
-              className="deals-list-row"
-              data-nav-row
-              role="button"
-              tabIndex={0}
-              aria-label={`Open ${deal.title}`}
-              onClick={() => onOpenDeal(deal)}
-              onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  onOpenDeal(deal)
-                }
-              }}
-            >
-              <div className="deal-title min-w-0">
-                <span className={`deal-avatar shrink-0 ${deal.color}`}>{deal.contactName.charAt(0)}</span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <strong className="truncate block" title={deal.title}>
-                      {deal.title}
-                    </strong>
-                  </div>
-                  <span className="truncate block" title={deal.contactName}>
-                    {deal.contactName}
-                  </span>
-                </div>
-              </div>
-
-              <span className="font-medium text-[#1c1d1f]">{deal.stage}</span>
-
-              <span className="cell-num">{formatDealValue(deal.rawAmount || deal.value, settings)}</span>
-
-              <div className="deals-list-next min-w-0">
-                {!nextActionLabel(deal) ? (
-                  <span className="text-[#8f99a8]">—</span>
-                ) : (
-                  <>
-                    <span className="truncate block text-[#1c1d1f]" title={nextActionLabel(deal)}>
-                      {nextActionLabel(deal)}
-                    </span>
-                    {deal.nextDueDate && !deal.waiting && (
-                      <span
-                        className={`flex items-center gap-1 text-[11px] ${
-                          isOverdue(deal.nextDueDate) ? 'text-[#d92d20] font-semibold' : 'text-[#8f99a8]'
-                        }`}
-                      >
-                        <Clock size={11} />
-                        <span className="truncate">{formatDue(deal.nextDueDate)}</span>
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                <RowActionMenu
-                  triggerLabel={`Options for ${deal.title}`}
-                  items={[
-                    ...(onOpenNotes ? [{ label: 'Notes', icon: FileText, onClick: () => onOpenNotes(deal) }] : []),
-                    { label: 'Open deal', icon: ExternalLink, onClick: () => onOpenDeal(deal) },
-                    ...(nextDealStage(deal.stage)
-                      ? [
-                          {
-                            label: nextDealStage(deal.stage) === 'Completed' ? 'Complete project' : `Move to ${nextDealStage(deal.stage)}`,
-                            icon: nextDealStage(deal.stage) === 'Completed' ? Check : ArrowRight,
-                            onClick: () => onMoveDealStage(deal.id, nextDealStage(deal.stage)!),
-                          },
-                        ]
-                      : []),
-                    {
-                      label: 'Edit deal',
-                      icon: Edit3,
-                      onClick: () => (onEditDeal ? onEditDeal(deal) : onOpenDeal(deal)),
-                    },
-                    ...(onDeleteDeal
-                      ? [
-                          {
-                            label: 'Delete deal',
-                            icon: Trash2,
-                            destructive: true,
-                            divider: true,
-                            onClick: () => {
-                              if (window.confirm(`Delete deal "${deal.title}"? Its tasks, notes and invoices are deleted too.`)) {
-                                onDeleteDeal(deal.id)
-                              }
-                            },
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </div>
-            </div>
-          ))}
-          </div>
+              deal={deal}
+              settings={settings}
+              onOpenDeal={onOpenDeal}
+              onMoveDealStage={onMoveDealStage}
+              onDeleteDeal={onDeleteDeal}
+              onEditDeal={onEditDeal}
+              onOpenNotes={onOpenNotes}
+            />
+          ))
         )}
       </div>
     </section>
+  )
+}
+
+type DealRowProps = { deal: Deal } & Omit<DealListProps, 'deals' | 'onAddDealClick'>
+
+function DealRow({ deal, settings, onOpenDeal, onMoveDealStage, onDeleteDeal, onEditDeal, onOpenNotes }: DealRowProps) {
+  const next = nextDealStage(deal.stage)
+  const action = nextActionLabel(deal)
+
+  return (
+    <div
+      className="deals-list-row"
+      data-nav-row
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${deal.title}`}
+      onClick={() => onOpenDeal(deal)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpenDeal(deal)
+        }
+      }}
+    >
+      <div className="deal-title min-w-0">
+        <span className={`deal-avatar shrink-0 ${deal.color}`}>{deal.contactName.charAt(0)}</span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <strong className="truncate block" title={deal.title}>
+              {deal.title}
+            </strong>
+          </div>
+          <span className="truncate block" title={deal.contactName}>
+            {deal.contactName}
+          </span>
+        </div>
+      </div>
+
+      <span className="font-medium text-[#1c1d1f]">{deal.stage}</span>
+
+      <span className="cell-num">{formatDealValue(deal.rawAmount || deal.value, settings)}</span>
+
+      <div className="deals-list-next min-w-0">
+        {!action ? (
+          <span className="text-slate-600">—</span>
+        ) : (
+          <>
+            <span className="truncate block text-[#1c1d1f]" title={action}>
+              {action}
+            </span>
+            {deal.nextDueDate && !deal.waiting && (
+              <span
+                className={`flex items-center gap-1 text-[11px] ${
+                  isOverdue(deal.nextDueDate) ? 'text-[#d92d20] font-semibold' : 'text-slate-600'
+                }`}
+              >
+                <Clock size={11} />
+                <span className="truncate">{formatDue(deal.nextDueDate)}</span>
+              </span>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <RowActionMenu
+          triggerLabel={`Options for ${deal.title}`}
+          items={[
+            { label: 'Notes', icon: FileText, onClick: () => onOpenNotes(deal) },
+            { label: 'Open deal', icon: ExternalLink, onClick: () => onOpenDeal(deal) },
+            ...(next
+              ? [
+                  {
+                    label: next === 'Completed' ? 'Complete project' : `Move to ${next}`,
+                    icon: next === 'Completed' ? Check : ArrowRight,
+                    onClick: () => onMoveDealStage(deal.id, next),
+                  },
+                ]
+              : []),
+            { label: 'Edit deal', icon: Edit3, onClick: () => onEditDeal(deal) },
+            {
+              label: 'Delete deal',
+              icon: Trash2,
+              destructive: true,
+              divider: true,
+              onClick: () => {
+                if (window.confirm(`Delete deal "${deal.title}"? Its tasks, notes and invoices are deleted too.`)) {
+                  onDeleteDeal(deal.id)
+                }
+              },
+            },
+          ]}
+        />
+      </div>
+    </div>
   )
 }

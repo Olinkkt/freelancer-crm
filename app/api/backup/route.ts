@@ -31,6 +31,12 @@ export async function GET(req: Request) {
   })
 }
 
+/** "This backup is damaged at deals.3.deliverables.0 (…)": enough to find the spot in the file */
+function describeProblem(issue: { path: PropertyKey[]; message: string }): string {
+  const at = issue.path.join('.')
+  return at ? `This backup is damaged at ${at} (${issue.message}).` : `This is not a CRM backup (${issue.message}).`
+}
+
 /** POST /api/backup: restores a snapshot. The browser session, or an API token with the write scope. */
 export async function POST(req: Request) {
   try {
@@ -43,7 +49,7 @@ export async function POST(req: Request) {
     const parsed = BackupPayloadSchema.safeParse(await req.json())
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid backup payload structure', details: parsed.error.format() },
+        { error: `${describeProblem(parsed.error.issues[0])} Nothing was changed.`, details: parsed.error.format() },
         { status: 400 }
       )
     }

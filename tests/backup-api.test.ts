@@ -45,6 +45,57 @@ test('Backup & Restore API (/api/backup)', async (t) => {
     assert.ok(Array.isArray(data.followUps))
   })
 
+  const restore = (body: unknown) =>
+    POST(
+      new Request('http://localhost:3000/api/backup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: `crm_operator_session=${encodeURIComponent(createSessionToken())}` },
+        body: JSON.stringify(body),
+      })
+    )
+  const backupWith = (deal: Record<string, unknown>) => ({
+    version: '1.0',
+    deals: [{ id: 'd1', title: 'Shop', contactName: 'Jana', stage: 'Build', value: '1', rawAmount: 1, ...deal }],
+    contacts: [],
+    followUps: [],
+  })
+
+  await t.test('refuses a backup with a damaged task or invoice and changes nothing', async () => {
+    assert.equal((await restore(backupWith({ title: 'Before' }))).status, 200)
+    for (const damage of [
+      { deliverables: [null] },
+      { deliverables: ['Logo'] },
+      { deliverables: [{ id: 't' }] },
+      { invoices: [null] },
+      { invoices: [{ id: 'i', label: 'Deposit', amount: 'lots' }] },
+    ]) {
+      const res = await restore(backupWith(damage))
+      assert.equal(res.status, 400, JSON.stringify(damage))
+      assert.match((await res.json()).error, /damaged at deals\.0\.(deliverables|invoices)\.0.*Nothing was changed/)
+      assert.equal((await repo.getDealById('d1'))?.title, 'Before')
+    }
+  })
+
+  await t.test('still takes tasks and invoices from an older or untidy backup', async () => {
+    const res = await restore(
+      backupWith({
+        deliverables: [{ id: 't', title: 'Logo', status: 'Someday', description: null }],
+        invoices: [{ id: 'i', label: 'Deposit', amount: 500, status: 'Paid', dueDate: null }],
+      })
+    )
+    assert.equal(res.status, 200)
+    const deal = await repo.getDealById('d1')
+    assert.equal(deal?.deliverables?.[0].status, 'Pending')
+    assert.equal(deal?.invoices?.[0].status, 'Paid')
+  })
+
+  await t.test('a workspace that already holds a damaged task loads', async () => {
+    await db.updateTable('deals').set({ deliverables: '[null,{"id":"t","title":"Logo","status":"Pending"}]', invoices: '{}' }).where('id', '=', 'd1').execute()
+    const deal = (await repo.getWorkspaceData()).deals.find((d) => d.id === 'd1')
+    assert.deepEqual(deal?.deliverables?.map((i) => i.title), ['Logo'])
+    assert.deepEqual(deal?.invoices, [])
+  })
+
   await t.test('restores workspace from JSON snapshot when authenticated', async () => {
     const token = createSessionToken()
     const snapshot = {
@@ -124,7 +175,7 @@ test('Backup & Restore API (/api/backup)', async (t) => {
     const res1 = await POST(emptyReq1)
     assert.equal(res1.status, 400)
     const json1 = await res1.json()
-    assert.equal(json1.error, 'Invalid backup payload structure')
+    assert.match(json1.error, /Nothing was changed/)
 
     // 2. Attempt restore with explicit empty arrays
     const emptyReq2 = new Request('http://localhost:3000/api/backup', {

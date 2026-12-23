@@ -1,8 +1,11 @@
 'use client'
 
-import React, { useState } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Loader2 } from 'lucide-react'
 import { claimWorkspaceAction } from '@/app/actions/auth'
+import { FormError, INPUT } from '@/components/ui/form'
+import { errorMessage } from '@/lib/action-result'
+import { CURRENCIES } from '@/lib/currencies'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { OPERATOR_CONFIG } from '@/lib/config'
 
@@ -11,21 +14,8 @@ interface SetupWizardProps {
   envAuthRequired?: boolean
 }
 
-const CURRENCIES = [
-  { code: 'USD', symbol: '$', label: 'USD ($) — United States Dollar', locale: 'en-US' },
-  { code: 'EUR', symbol: '€', label: 'EUR (€) — Euro', locale: 'de-DE' },
-  { code: 'GBP', symbol: '£', label: 'GBP (£) — British Pound', locale: 'en-GB' },
-  { code: 'CZK', symbol: 'Kč', label: 'CZK (Kč) — Czech Koruna', locale: 'cs-CZ' },
-  { code: 'CAD', symbol: '$', label: 'CAD ($) — Canadian Dollar', locale: 'en-CA' },
-  { code: 'AUD', symbol: '$', label: 'AUD ($) — Australian Dollar', locale: 'en-AU' },
-  { code: 'CHF', symbol: 'CHF', label: 'CHF — Swiss Franc', locale: 'de-CH' },
-]
-
-// Same field and label styling as the passcode screen (operator-gate)
-const FIELD =
-  'w-full h-10 px-3 bg-white border border-[#e4e7ec] rounded-[10px] text-base sm:text-[13px] text-[#1c1d1f] placeholder:text-[#9fa1a7] focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15 transition-[border-color,box-shadow]'
 const LABEL = 'block text-xs font-semibold text-[#1c1d1f] mb-2'
-const HINT = 'text-[11px] text-[#6f7988]'
+const HINT = 'text-[11px] text-slate-600'
 
 export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardProps) {
   const defaultCurrency = CURRENCIES.find((c) => c.code === OPERATOR_CONFIG.currency) || CURRENCIES[0]
@@ -38,7 +28,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!operatorName.trim() || !operatorEmail.trim()) {
       setError('Please provide your name and email.')
@@ -50,7 +40,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
       return
     }
 
-    if (passcode.trim() && passcode !== confirmPasscode) {
+    if (passcode !== confirmPasscode) {
       setError('Passcodes do not match. Please verify your entry.')
       return
     }
@@ -74,8 +64,8 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
       } else {
         setError(res.error || 'Failed to initialize workspace')
       }
-    } catch (err: any) {
-      setError(err?.message || 'Setup error')
+    } catch (err) {
+      setError(errorMessage(err, 'Setup error'))
     } finally {
       setLoading(false)
     }
@@ -87,16 +77,11 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
         <div className="flex flex-col items-center text-center mb-6">
           <img src="/icon.svg" alt="" width={48} height={48} className="mb-4" />
           <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-[#1c1d1f]">Claim your workspace</h1>
-          <p className="text-[13px] text-[#6f7988] mt-1">Set up your profile, currency and passcode.</p>
+          <p className="text-[13px] text-slate-600 mt-1">Set up your profile, currency and passcode.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="panel space-y-4">
-          {error && (
-            <div role="alert" className="flex items-center gap-2 p-2 rounded-lg bg-[#fdeceb] text-[#d92d20] text-xs">
-              <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+          <FormError>{error}</FormError>
 
           <div>
             <label htmlFor="setup-name" className={LABEL}>Your full name *</label>
@@ -108,7 +93,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
               value={operatorName}
               onChange={(e) => setOperatorName(e.target.value)}
               placeholder="e.g. Alex Morgan"
-              className={FIELD}
+              className={INPUT}
             />
           </div>
 
@@ -121,7 +106,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
               value={operatorEmail}
               onChange={(e) => setOperatorEmail(e.target.value)}
               placeholder="alex@studio.design"
-              className={FIELD}
+              className={INPUT}
             />
           </div>
 
@@ -134,7 +119,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
                 const found = CURRENCIES.find((c) => c.code === e.target.value)
                 if (found) setSelectedCurrency(found)
               }}
-              className={`${FIELD} cursor-pointer`}
+              className={`${INPUT} cursor-pointer`}
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>{c.label}</option>
@@ -155,7 +140,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
                 value={setupToken}
                 onChange={(e) => setSetupToken(e.target.value)}
                 placeholder="Enter AUTH_SECRET"
-                className={FIELD}
+                className={INPUT}
               />
             </div>
           )}
@@ -170,7 +155,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
                 placeholder="Set passcode"
-                className={FIELD}
+                className={INPUT}
               />
               <input
                 type="password"
@@ -178,7 +163,7 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
                 value={confirmPasscode}
                 onChange={(e) => setConfirmPasscode(e.target.value)}
                 placeholder="Confirm passcode"
-                className={FIELD}
+                className={INPUT}
               />
             </div>
           </div>

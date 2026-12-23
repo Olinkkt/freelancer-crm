@@ -64,6 +64,43 @@ describe('API v1', () => {
     return res.body
   }
 
+  describe('requests without a token', () => {
+    before(() => {
+      delete process.env.AUTH_SECRET
+    })
+    after(() => {
+      process.env.AUTH_SECRET = 'api-v1-test-secret'
+    })
+
+    const body = { title: 'Planted', contactName: 'Eve', waiting: true }
+
+    it('are refused when another website sends them', async () => {
+      for (const headers of [
+        { host: 'localhost', origin: 'https://evil.example' },
+        { host: 'localhost', origin: 'null' },
+        { host: 'localhost', 'sec-fetch-site': 'cross-site' },
+        { host: 'localhost:3000', 'sec-fetch-site': 'same-site', origin: 'http://localhost:5173' },
+      ]) {
+        const res = await call('POST', '/deals', { token: null, body, headers: headers as Record<string, string> })
+        assert.equal(res.status, 401, JSON.stringify(headers))
+      }
+      const text = await call('POST', '/deals', { token: null, body, headers: { 'Content-Type': 'text/plain' } })
+      assert.equal(text.status, 400)
+      assert.equal((await db.selectFrom('deals').select('id').execute()).length, 0)
+    })
+
+    it('work from the app itself and from scripts', async () => {
+      const app = { host: 'localhost:3000', origin: 'http://localhost:3000', 'sec-fetch-site': 'same-origin' }
+      assert.equal((await call('POST', '/deals', { token: null, body, headers: app })).status, 201)
+      assert.equal((await call('GET', '/deals', { token: null })).status, 200)
+    })
+
+    it('with a token, any origin may call', async () => {
+      const res = await call('GET', '/deals', { headers: { host: 'localhost', origin: 'https://tool.example' } })
+      assert.equal(res.status, 200)
+    })
+  })
+
   describe('tokens', () => {
     it('stores only a hash and verifies the plaintext', async () => {
       const { token, plaintext } = await createApiToken({ name: 'x', scopes: ['read'] })
@@ -281,6 +318,10 @@ describe('API v1', () => {
       assert.equal(log.filter((e) => e.dryRun).length, 2)
     })
 
+    it('an id with broken encoding is not found', async () => {
+      assert.equal((await call('GET', '/deals/%E0%A4%A')).status, 404)
+    })
+
     it('replays an idempotent retry once', async () => {
       const body = { title: 'Once', contactName: 'Jana', waiting: true }
       const headers = { 'Idempotency-Key': 'abc-123' }
@@ -291,6 +332,8 @@ describe('API v1', () => {
       assert.equal((await db.selectFrom('deals').select('id').execute()).length, 1)
       const other = await call('POST', `/deals/${first.body.id}/notes`, { body: { text: 'x' }, headers })
       assert.equal(other.status, 409)
+      const changed = await call('POST', '/deals', { body: { ...body, title: 'Twice' }, headers })
+      assert.equal(changed.status, 409)
     })
   })
 })

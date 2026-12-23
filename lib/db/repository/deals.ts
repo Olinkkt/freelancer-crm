@@ -1,177 +1,125 @@
 import { normalizeDueDate } from '@/lib/due-date'
-import { db } from '../client'
+import { db, isPostgres } from '../client'
 import { ensureDbInitialized } from '../init'
-import { Deal, DealStage, DeliverableItem } from '@/lib/crm-types'
+import { Deal, DealStage, withStage } from '@/lib/crm-types'
 import { formatMoney, OPERATOR_CONFIG } from '@/lib/config'
-import { generateId, resolveDealClient, mapDealRow } from './shared'
+import { queueContactSync } from '@/lib/invoicer/sync'
+import { mergeNotes } from '@/lib/merge-notes'
+import { generateId } from '@/lib/id'
+import { resolveDealClient, mapDealRow } from './shared'
 import { getWorkspaceSettings } from './settings'
 
 // -------------------------------------------------------------
 // DEALS REPOSITORY
 // -------------------------------------------------------------
+function assertNotNegative({ rawAmount, value }: { rawAmount?: number; value?: string }): void {
+  if (Number(rawAmount) < 0 || /-\s*\d/.test(value ?? '')) throw new Error('Deal value cannot be negative')
+}
+
 export async function createDeal(dealData: Omit<Deal, 'id'>): Promise<Deal> {
   await ensureDbInitialized()
+  assertNotNegative(dealData)
 
-  if (dealData.rawAmount !== undefined && Number(dealData.rawAmount) < 0) {
-    throw new Error('Deal value cannot be negative')
-  }
-  if (dealData.value !== undefined) {
-    const valStr = String(dealData.value).trim()
-    if (/-\s*\d+/.test(valStr)) {
-      throw new Error('Deal value cannot be negative')
-    }
-    const parsed = parseFloat(valStr.replace(/[^0-9.-]/g, ''))
-    if (!isNaN(parsed) && parsed < 0) {
-      throw new Error('Deal value cannot be negative')
-    }
-  }
-
-  const id = generateId('deal')
   const now = new Date().toISOString()
   const rawAmount = Number(dealData.rawAmount) || 0
-
-  const settings = await getWorkspaceSettings()
-  const fallback = settings || OPERATOR_CONFIG
-  const defaultValue = formatMoney(rawAmount, fallback)
-
-  const nextAction = dealData.next || ''
-  const nextDueDate = normalizeDueDate(dealData.nextDueDate)
+  const settings = (await getWorkspaceSettings()) || OPERATOR_CONFIG
 
   // One transaction: a client created for this deal is not left behind if the deal fails to save
-  const client = await db.transaction().execute(async (trx) => {
+  const { row, client } = await db.transaction().execute(async (trx) => {
     const client = await resolveDealClient(trx, dealData)
-    await trx
+    const deal = {
+      ...dealData,
+      id: generateId('deal'),
+      rawAmount,
+      value: dealData.value || formatMoney(rawAmount, settings),
+      waitingSince: dealData.waiting ? now : undefined,
+    }
+    const row = await trx
       .insertInto('deals')
-      .values({
-        id,
-        title: dealData.title,
-        value: dealData.value || defaultValue,
-        raw_amount: rawAmount,
-        stage: dealData.stage,
-        next: nextAction,
-        next_due_date: nextDueDate,
-        waiting: dealData.waiting ? 1 : 0,
-        waiting_since: dealData.waiting ? now : null,
-        color: dealData.color || 'blue',
-        contact_id: client.id,
-        contact_name: client.name,
-        contact_email: client.email || null,
-        notes: dealData.notes || null,
-        start_date: dealData.startDate || null,
-        end_date: dealData.endDate || null,
-        deliverables: dealData.deliverables ? JSON.stringify(dealData.deliverables) : null,
-        invoices: dealData.invoices ? JSON.stringify(dealData.invoices) : null,
-        created_at: now,
-        updated_at: now,
-      })
-      .execute()
-    return client
+      .values({ ...dealColumns(deal, client), id: deal.id, created_at: now, updated_at: now })
+      .returningAll()
+      .executeTakeFirstOrThrow()
+    return { row, client }
   })
-  const contactName = client.name
-  const contactEmail = client.email || null
+  if (client.isNew) queueContactSync(client.id)
+  return mapDealRow(row)
+}
 
+/** Everything a deal stores except its id and timestamps */
+function dealColumns(deal: Omit<Deal, 'id'>, client: { id: string; name: string; email: string }) {
   return {
-    ...dealData,
-    id,
-    value: dealData.value || defaultValue,
-    contactId: client.id,
-    contactName,
-    contactEmail: contactEmail || undefined,
-    next: nextAction,
-    nextDueDate: nextDueDate ?? undefined,
-    waiting: !!dealData.waiting,
-    waitingSince: dealData.waiting ? now : undefined,
-    createdAt: now,
-    updatedAt: now,
-    deliverables: dealData.deliverables || [],
-    invoices: dealData.invoices || [],
+    title: deal.title,
+    value: deal.value,
+    raw_amount: Number(deal.rawAmount) || 0,
+    stage: deal.stage,
+    next: deal.next || '',
+    next_due_date: normalizeDueDate(deal.nextDueDate),
+    waiting: deal.waiting ? 1 : 0,
+    waiting_since: deal.waitingSince || null,
+    color: deal.color || 'blue',
+    contact_id: client.id,
+    contact_name: client.name,
+    contact_email: client.email || null,
+    notes: deal.notes || null,
+    start_date: deal.startDate || null,
+    end_date: deal.endDate || null,
+    deliverables: deal.deliverables ? JSON.stringify(deal.deliverables) : null,
+    invoices: deal.invoices ? JSON.stringify(deal.invoices) : null,
   }
 }
 
-export async function updateDeal(deal: Deal): Promise<Deal | null> {
+/**
+ * Every change to a deal goes through here: read, change and write in one transaction,
+ * so two changes at the same time can't undo each other. `change` gets its own copy.
+ * Null when the deal is gone.
+ */
+export async function changeDeal(
+  id: string,
+  change: (deal: Deal) => Deal | Promise<Deal>
+): Promise<{ before: Deal; after: Deal } | null> {
   await ensureDbInitialized()
 
-  if (deal.rawAmount !== undefined && Number(deal.rawAmount) < 0) {
-    throw new Error('Deal value cannot be negative')
-  }
-  if (deal.value !== undefined) {
-    const valStr = String(deal.value).trim()
-    if (/-\s*\d+/.test(valStr)) {
-      throw new Error('Deal value cannot be negative')
-    }
-    const parsed = parseFloat(valStr.replace(/[^0-9.-]/g, ''))
-    if (!isNaN(parsed) && parsed < 0) {
-      throw new Error('Deal value cannot be negative')
-    }
-  }
+  const result = await db.transaction().execute(async (trx) => {
+    const query = trx.selectFrom('deals').selectAll().where('id', '=', id)
+    const row = await (isPostgres ? query.forUpdate() : query).executeTakeFirst()
+    if (!row) return null
 
-  const oldDeal = await db
-    .selectFrom('deals')
-    .select(['id', 'contact_id', 'contact_name', 'contact_email', 'waiting', 'waiting_since'])
-    .where('id', '=', deal.id)
-    .executeTakeFirst()
+    const before = mapDealRow(row)
+    const next = await change(mapDealRow(row))
+    assertNotNegative(next)
 
-  if (!oldDeal) {
-    return null
-  }
+    const now = new Date().toISOString()
+    // The clock starts when waiting starts, not on every save
+    next.waitingSince = next.waiting ? (before.waiting && before.waitingSince) || now : undefined
 
-  const now = new Date().toISOString()
-  const rawAmount = Number(deal.rawAmount) || 0
-
-  const nextAction = deal.next || ''
-  const nextDueDate = normalizeDueDate(deal.nextDueDate)
-  const clientGiven = !!(deal.contactId || deal.contactName?.trim() || deal.contactEmail?.trim())
-  const clientInput = clientGiven
-    ? deal
-    : { contactId: oldDeal.contact_id, contactName: oldDeal.contact_name, contactEmail: oldDeal.contact_email }
-
-  // Keep the original start while still waiting; reset when waiting begins or ends
-  const waitingSince = deal.waiting
-    ? Number(oldDeal.waiting) === 1 && oldDeal.waiting_since
-      ? oldDeal.waiting_since
-      : now
-    : null
-
-  const client = await db.transaction().execute(async (trx) => {
-    const client = await resolveDealClient(trx, clientInput)
-    await trx
+    const clientGiven = !!(next.contactId || next.contactName?.trim() || next.contactEmail?.trim())
+    const client = await resolveDealClient(trx, clientGiven ? next : before)
+    const saved = await trx
       .updateTable('deals')
-      .set({
-        title: deal.title,
-        value: deal.value,
-        raw_amount: rawAmount,
-        stage: deal.stage,
-        next: nextAction,
-        next_due_date: nextDueDate,
-        waiting: deal.waiting ? 1 : 0,
-        waiting_since: waitingSince,
-        color: deal.color,
-        contact_id: client.id,
-        contact_name: client.name,
-        contact_email: client.email || null,
-        notes: deal.notes || null,
-        start_date: deal.startDate || null,
-        end_date: deal.endDate || null,
-        deliverables: deal.deliverables ? JSON.stringify(deal.deliverables) : null,
-        invoices: deal.invoices ? JSON.stringify(deal.invoices) : null,
-        updated_at: now,
-      })
-      .where('id', '=', deal.id)
-      .execute()
-    return client
+      .set({ ...dealColumns(next, client), updated_at: now })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow()
+    return { before, after: mapDealRow(saved), client }
   })
+  if (!result) return null
 
-  return {
-    ...deal,
-    contactId: client.id,
-    contactName: client.name,
-    contactEmail: client.email || undefined,
-    next: nextAction,
-    nextDueDate: nextDueDate ?? undefined,
-    waiting: !!deal.waiting,
-    waitingSince: waitingSince ?? undefined,
-    updatedAt: now,
-  }
+  if (result.client.isNew) queueContactSync(result.client.id)
+  return { before: result.before, after: result.after }
+}
+
+/** Changes only the fields given; a field given as undefined is cleared */
+export async function updateDeal({ id, ...fields }: Partial<Deal> & { id: string }): Promise<Deal | null> {
+  const changed = await changeDeal(id, (deal) => ({ ...withStage(deal, fields.stage ?? deal.stage), ...fields }))
+  return changed && changed.after
+}
+
+export const moveDealStage = (id: string, stage: DealStage) => updateDeal({ id, stage })
+
+/** Saves notes that were edited starting from `base`, keeping what someone else added since */
+export async function saveDealNotes(id: string, notes: string, base: string): Promise<Deal | null> {
+  const changed = await changeDeal(id, (deal) => ({ ...deal, notes: mergeNotes(base, notes, deal.notes ?? '') }))
+  return changed && changed.after
 }
 
 export async function getDealById(idOrSlug: string): Promise<Deal | null> {
@@ -219,44 +167,4 @@ export async function deleteDeal(id: string): Promise<boolean> {
   })
 
   return true
-}
-
-export async function moveDealStage(dealId: string, stage: DealStage): Promise<Deal | null> {
-  await ensureDbInitialized()
-
-  const existing = await db.selectFrom('deals').selectAll().where('id', '=', dealId).executeTakeFirst()
-
-  if (!existing) return null
-
-  // Moving stages only changes the stage. Closed = contract signed; the next
-  // action and deliverables carry over into project work untouched.
-  const now = new Date().toISOString()
-  const dealColor = (existing.color as Deal['color']) || 'blue'
-
-  await db
-    .updateTable('deals')
-    .set({
-      stage,
-      color: dealColor,
-      updated_at: now,
-    })
-    .where('id', '=', dealId)
-    .execute()
-
-  return mapDealRow({ ...existing, stage, color: dealColor, updated_at: now })
-}
-
-/** Replace a deal's checklist (client materials + deliverables) without touching other fields */
-export async function setDealChecklist(dealId: string, items: DeliverableItem[]): Promise<Deal | null> {
-  await ensureDbInitialized()
-
-  const result = await db
-    .updateTable('deals')
-    .set({ deliverables: JSON.stringify(items), updated_at: new Date().toISOString() })
-    .where('id', '=', dealId)
-    .executeTakeFirst()
-  if (!Number(result.numUpdatedRows)) return null
-
-  const row = await db.selectFrom('deals').selectAll().where('id', '=', dealId).executeTakeFirst()
-  return row ? mapDealRow(row) : null
 }

@@ -1,110 +1,76 @@
 'use client'
 
-import { useShortcuts } from '@/lib/use-shortcuts'
-import { matches } from '@/lib/shortcuts'
-import { memo, useEffect, useRef, useState } from 'react'
-import { FileText, X } from 'lucide-react'
+import { useEffect } from 'react'
+import { FileText } from 'lucide-react'
+import { NotesEditor } from '@/components/notes/notes-editor'
+import { Modal } from '@/components/ui/modal'
 import type { Deal } from '@/lib/crm-types'
-import { ScratchpadEditor } from '@/components/drawers/scratchpad-editor'
-import { useNotesAutosave } from '@/lib/use-notes-autosave'
+import { matches } from '@/lib/shortcuts'
+import { AUTOSAVE_LABELS, useNotesAutosave, type SaveNotes } from '@/lib/use-notes-autosave'
+import { useShortcuts } from '@/lib/use-shortcuts'
 
 interface NotesModalProps {
-  deal: Deal | null
+  deal: Deal
+  /** Every deal, to switch between notes without closing */
+  deals: Deal[]
+  onSwitch: (dealId: string) => void
   onClose: () => void
-  onSave: (deal: Deal, opts?: { silent?: boolean }) => void
+  onSave: SaveNotes
 }
 
-/**
- * Light deal-notes editor. Mounted only while a deal is set, animates with
- * opacity/transform only (compositor-friendly, no backdrop blur).
- */
-function NotesModalImpl({ deal, onClose, onSave }: NotesModalProps) {
-  const [notes, setNotes] = useState(deal?.notes ?? '')
-  // The latest version of every deal shown here, so a save lands on the deal the text was typed for
-  const seen = useRef(new Map<string, Deal>())
-  if (deal) seen.current.set(deal.id, deal)
-  const { state, setState, queue, flush } = useNotesAutosave((dealId, text) => {
-    const d = seen.current.get(dealId)
-    if (d && (d.notes ?? '') !== text) onSave({ ...d, notes: text }, { silent: true })
-  })
-
-  const change = (value: string) => {
-    setNotes(value)
-    if (deal) queue(deal.id, value)
-  }
-
-  const close = () => {
-    flush()
-    onClose()
-  }
-
-  useEffect(() => {
-    if (!deal) return
-    setNotes(deal.notes ?? '')
-    setState('idle')
-    return () => flush()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deal?.id])
-
-  // Window-level so Esc / the save shortcut work when focus isn't inside the panel (preview mode).
-  const shortcuts = useShortcuts()
-  const shortcutsRef = useRef(shortcuts)
-  shortcutsRef.current = shortcuts
-  const closeRef = useRef(close)
-  closeRef.current = close
-  const hasDeal = !!deal
-  useEffect(() => {
-    if (!hasDeal) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        closeRef.current()
-      } else if (matches(e, shortcutsRef.current.save)) {
-        e.preventDefault()
-        flush()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasDeal])
-
-  if (!deal) return null
-
+/** A deal's notes. Saves while you type; closing or switching saves whatever is left. */
+export function NotesModal({ deal, deals, onSwitch, onClose, onSave }: NotesModalProps) {
   return (
-    <div className="notes-modal-backdrop" onClick={close}>
-      <div
-        className="notes-modal-panel"
-        role="dialog"
-        aria-label={`Notes for ${deal.title}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#edf0f3] bg-[#fafbfc]">
-          <span className="text-[12px] font-semibold text-[#1c1d1f] flex items-center gap-1.5 min-w-0">
-            <FileText size={14} className="text-[#266df0] shrink-0" />
-            <span className="truncate">Notes · {deal.title}</span>
-          </span>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close"
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[#9fa1a7] hover:text-[#1c1d1f] hover:bg-[#edf0f3]"
+    <Modal
+      title={`Notes · ${deal.title}`}
+      icon={<FileText size={15} className="text-[#266df0] shrink-0" />}
+      actions={
+        deals.length > 1 && (
+          <select
+            aria-label="Deal"
+            value={deal.id}
+            onChange={(e) => onSwitch(e.target.value)}
+            className="max-w-[200px] truncate px-2.5 py-1 text-[11px] font-medium bg-white border border-[#e4e7ec] rounded-[7px] text-[#1c1d1f]"
           >
-            <X size={15} />
-          </button>
-        </div>
-        <div className="p-4 flex flex-col flex-1 min-h-0">
-          <ScratchpadEditor notes={notes} onChangeNotes={change} />
-        </div>
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#fafbfc] border-t border-[#edf0f3] text-[11px]">
-          <span />
-          <span className="text-[#8f99a8]" aria-live="polite">
-            {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : 'Autosaves'}
-          </span>
-        </div>
-      </div>
-    </div>
+            {deals.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.contactName}: {d.title}
+              </option>
+            ))}
+          </select>
+        )
+      }
+      size="editor"
+      onClose={onClose}
+    >
+      <DealNotes key={deal.id} deal={deal} onSave={onSave} />
+    </Modal>
   )
 }
 
-export const NotesModal = memo(NotesModalImpl)
+function DealNotes({ deal, onSave }: Pick<NotesModalProps, 'deal' | 'onSave'>) {
+  const { text, state, edit, flush } = useNotesAutosave(deal.id, deal.notes ?? '', onSave)
+  const shortcuts = useShortcuts()
+
+  // On the window, so the save shortcut also works in preview mode, where nothing is focused
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matches(e, shortcuts.save)) return
+      e.preventDefault()
+      flush()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [shortcuts.save, flush])
+
+  return (
+    <>
+      <div className="p-4 flex flex-col flex-1 min-h-0">
+        <NotesEditor notes={text} onChangeNotes={edit} />
+      </div>
+      <footer className="px-4 py-2.5 bg-[#fafbfc] border-t border-[#edf0f3] text-right text-[11px] text-slate-600" aria-live="polite">
+        {AUTOSAVE_LABELS[state]}
+      </footer>
+    </>
+  )
+}

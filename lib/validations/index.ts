@@ -35,8 +35,6 @@ export const ChecklistItemSchema = z.object({
   dueDate: z.string().optional(),
 })
 
-export const ChecklistSchema = z.array(ChecklistItemSchema).max(200)
-
 export const DealStageSchema = z.enum(DEAL_STAGES)
 
 /** One invoice milestone on a deal (stored in the invoices JSON column) */
@@ -51,6 +49,34 @@ export const InvoiceSchema = z.object({
   dueDate: z.string().optional(),
   paidAt: z.string().optional(),
   paymentLink: z.string().optional(),
+})
+
+// Backups may come from an older version, so anything that has a sensible default gets it.
+// A task or invoice without the parts the app can't do without refuses the whole file.
+const OptionalBackupText = z.string().optional().catch(undefined)
+
+const TaskBackupSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  description: OptionalBackupText,
+  status: ChecklistItemSchema.shape.status.catch('Pending'),
+  column: ChecklistItemSchema.shape.column.catch(undefined),
+  section: ChecklistItemSchema.shape.section.catch(undefined),
+  clientSignOff: z.boolean().optional().catch(undefined),
+  dueDate: OptionalBackupText,
+})
+
+const InvoiceBackupSchema = z.object({
+  id: z.string().min(1),
+  type: InvoiceSchema.shape.type.catch('Progress'),
+  label: z.string().min(1).catch('Invoice'),
+  amount: z.number().min(0),
+  formattedAmount: z.string().catch(''),
+  percentage: z.number().catch(0),
+  status: InvoiceSchema.shape.status.catch('Draft'),
+  dueDate: OptionalBackupText,
+  paidAt: OptionalBackupText,
+  paymentLink: OptionalBackupText,
 })
 
 export const DealBackupSchema = z.object({
@@ -70,8 +96,8 @@ export const DealBackupSchema = z.object({
   notes: z.string().nullable().optional(),
   startDate: z.string().nullable().optional(),
   endDate: z.string().nullable().optional(),
-  deliverables: z.array(z.any()).optional(),
-  invoices: z.array(z.any()).optional(),
+  deliverables: z.array(TaskBackupSchema).nullable().optional(),
+  invoices: z.array(InvoiceBackupSchema).nullable().optional(),
   createdAt: z.string().nullable().optional(),
   updatedAt: z.string().nullable().optional(),
 })
@@ -133,6 +159,9 @@ const OptionalText = (max: number) => z.string().max(max).nullish().transform((v
 
 export const IdInput = z.string().min(1).max(200)
 
+const MAX_NOTES = 200000
+export const NotesInput = z.string().max(MAX_NOTES)
+
 export const DealActionSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(300),
   value: z.string().max(100).catch(''),
@@ -145,7 +174,7 @@ export const DealActionSchema = z.object({
   contactId: OptionalText(200),
   contactName: z.string().max(300).catch(''),
   contactEmail: OptionalText(320),
-  notes: OptionalText(200000),
+  notes: OptionalText(MAX_NOTES),
   startDate: OptionalText(100),
   endDate: OptionalText(100),
   createdAt: OptionalText(100),
@@ -153,7 +182,39 @@ export const DealActionSchema = z.object({
   invoices: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
 })
 
-export const DealUpdateActionSchema = DealActionSchema.extend({ id: IdInput })
+/** Tasks and invoices have actions of their own, so a form can't overwrite them */
+export const DealUpdateActionSchema = DealActionSchema.omit({ createdAt: true, deliverables: true, invoices: true }).extend({
+  id: IdInput,
+})
+
+const TaskColumn = z.enum(['todo', 'waiting', 'blocked', 'done'])
+
+export const TaskChangeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('add'), task: ChecklistItemSchema }),
+  z.object({
+    type: z.literal('edit'),
+    id: IdInput,
+    title: ChecklistItemSchema.shape.title.optional(),
+    description: z.string().max(10000).optional(),
+  }),
+  z.object({ type: z.literal('move'), id: IdInput, column: TaskColumn, beforeId: IdInput.optional() }),
+  z.object({ type: z.literal('delete'), id: IdInput }),
+])
+
+const InvoiceFieldsSchema = z.object({
+  type: InvoiceSchema.shape.type,
+  label: z.string().trim().min(1, 'Label is required').max(200),
+  amount: z.number().min(0, 'Amount cannot be negative'),
+  status: InvoiceSchema.shape.status,
+  dueDate: OptionalText(100),
+  paymentLink: OptionalText(2000),
+})
+
+export const InvoiceChangeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('add'), id: IdInput, fields: InvoiceFieldsSchema }),
+  z.object({ type: z.literal('edit'), id: IdInput, fields: InvoiceFieldsSchema.partial() }),
+  z.object({ type: z.literal('delete'), id: IdInput }),
+])
 
 export const ContactActionSchema = z.object({
   name: z.string().trim().min(1, 'Client name is required').max(300),
@@ -176,3 +237,44 @@ export const FollowUpActionSchema = z.object({
   tone: z.enum(['urgent', 'normal']).catch('normal'),
   completed: z.boolean().optional(),
 })
+
+const SettingsText = (max: number) => z.string().trim().max(max)
+const Locale = SettingsText(35).refine((v) => {
+  try {
+    return Intl.getCanonicalLocales(v).length > 0
+  } catch {
+    return false
+  }
+}, 'Unknown locale')
+
+export const ClaimWorkspaceSchema = z.object({
+  operatorName: SettingsText(200).min(1, 'Name is required'),
+  operatorEmail: SettingsText(320).min(1, 'Email is required'),
+  operatorRole: SettingsText(200).optional(),
+  currency: SettingsText(10).min(1, 'Currency is required'),
+  currencySymbol: SettingsText(10).min(1, 'Currency symbol is required'),
+  locale: Locale,
+  passcode: z.string().max(500).optional(),
+  setupToken: z.string().max(500).optional(),
+})
+
+export const UpdateSettingsSchema = ClaimWorkspaceSchema.omit({ passcode: true, setupToken: true })
+  .partial()
+  .extend({ newPasscode: z.string().max(500).optional() })
+
+/** Checks a server action's input and reports the first problem in plain words */
+export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+  const result = schema.safeParse(input)
+  if (result.success) return result.data
+  const issue = result.error.issues[0]
+  const field = issue?.path.join('.')
+  throw new Error(field ? `${field}: ${issue.message}` : issue?.message || 'Invalid input')
+}
+
+/** parseInput for a change to something that exists: a field that wasn't sent stays out, so its default can't overwrite */
+export function parsePatch<S extends z.ZodObject>(schema: S, input: { id: string }): Partial<z.output<S>> & { id: string } {
+  const shape = schema.shape as Record<string, z.ZodType>
+  const sent = Object.keys(input).filter((key) => key in shape)
+  const fields = z.object(Object.fromEntries(sent.map((key) => [key, shape[key]])))
+  return parseInput(fields, input) as Partial<z.output<S>> & { id: string }
+}

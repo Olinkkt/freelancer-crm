@@ -1,5 +1,6 @@
 import { ACTIVE_PROJECT_STAGES, Deal, cardColumn } from '@/lib/crm-types'
 import { daysUntil, normalizeDueDate } from '@/lib/due-date'
+import { isInvoiceOverdue } from '@/lib/invoices'
 
 type ProjectFlag = 'blocked' | 'invoice' | 'late' | 'waiting' | null
 
@@ -32,12 +33,7 @@ export function buildProjects(deals: Deal[], now = new Date()): ProjectRow[] {
     const tasks = (deal.deliverables ?? []).filter((i) => i.section !== 'podklady')
     const tasksDone = tasks.filter((i) => i.status === 'Done').length
     const blocked = tasks.filter((i) => cardColumn(i) === 'blocked').length
-    const overdueInvoices = (deal.invoices ?? []).filter((inv) => {
-      if (inv.status === 'Overdue') return true
-      if (inv.status !== 'Sent') return false
-      const d = daysUntil(inv.dueDate, now)
-      return d !== null && d < 0
-    }).length
+    const invoiceOverdue = (deal.invoices ?? []).some((inv) => isInvoiceOverdue(inv, now))
 
     const end = normalizeDueDate(deal.endDate, now)
     const nextDue = deal.waiting ? null : normalizeDueDate(deal.nextDueDate, now)
@@ -47,7 +43,7 @@ export function buildProjects(deals: Deal[], now = new Date()): ProjectRow[] {
 
     let flag: ProjectFlag = null
     let flagLabel = ''
-    if (overdueInvoices > 0) {
+    if (invoiceOverdue) {
       flag = 'invoice'
       flagLabel = 'Invoice overdue'
     } else if (blocked > 0) {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import * as repo from '@/lib/db/repository'
-import { nextDealStage, type Deal } from '@/lib/crm-types'
+import { nextDealStage, withStage, type Deal } from '@/lib/crm-types'
 import { formatMoney } from '@/lib/config'
 import { normalizeDueDate } from '@/lib/due-date'
 import { ApiError } from '../errors'
@@ -8,7 +8,7 @@ import { defineOperation } from '../registry'
 import { ColorSchema, DealSchema, DeletedSchema, DueDateInput, StageSchema } from '../schemas'
 import { moneySettings, parseDue, assertNextActionRule, loadDeal, loadClient, mutateDeal, DealId } from './helpers'
 
-export const DealFields = {
+const DealFields = {
   title: z.string().trim().min(1).max(100),
   stage: StageSchema,
   rawAmount: z.number().min(0).describe('Deal amount in the workspace currency (number). value is formatted from it.'),
@@ -66,7 +66,7 @@ export const createDeal = defineOperation({
       stage: input.stage,
       value: formatMoney(rawAmount, settings),
       rawAmount,
-      next: input.waiting ? input.next ?? '' : input.next ?? '',
+      next: input.next ?? '',
       nextDueDate: parseDue(input.nextDueDate),
       waiting: input.waiting,
       color: input.color ?? 'blue',
@@ -120,7 +120,7 @@ export const updateDeal = defineOperation({
       input.id,
       (d) => {
         if (input.title !== undefined) d.title = input.title
-        if (input.stage !== undefined) d.stage = input.stage
+        if (input.stage !== undefined) d = withStage(d, input.stage)
         if (input.rawAmount !== undefined) {
           d.rawAmount = input.rawAmount
           d.value = formatMoney(input.rawAmount, settings)
@@ -188,7 +188,7 @@ export const advanceDealStage = defineOperation({
         if (!target) {
           throw new ApiError('validation_failed', `"${d.title}" is already Completed, the last stage`, { field: 'stage' })
         }
-        d.stage = target
+        d = withStage(d, target)
         if (input.next !== undefined) {
           d.next = input.next
           d.waiting = false
@@ -288,7 +288,3 @@ export const addNote = defineOperation({
     })
   },
 })
-
-// -------------------------------------------------------------
-// Tasks (deal task board + client materials)
-// -------------------------------------------------------------

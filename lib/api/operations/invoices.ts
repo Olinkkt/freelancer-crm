@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { type InvoiceMilestone } from '@/lib/crm-types'
-import { formatMoney } from '@/lib/config'
+import { editInvoice, newInvoice } from '@/lib/invoices'
+import { generateId } from '@/lib/id'
 import { defineOperation } from '../registry'
 import { DealSchema, DueDateInput, InvoiceOutSchema } from '../schemas'
-import { newId, moneySettings, parseDue, mutateDeal, findInvoice, DealId } from './helpers'
+import { moneySettings, parseDue, mutateDeal, findInvoice, DealId } from './helpers'
 
 export const addInvoice = defineOperation({
   name: 'add_invoice',
@@ -33,21 +34,17 @@ export const addInvoice = defineOperation({
     const settings = await moneySettings()
     let invoice: InvoiceMilestone | undefined
     const deal = await mutateDeal(ctx, input.id, (d) => {
-      const total = d.rawAmount || 0
-      const amount = input.amount ?? Math.round((total * (input.percentage ?? 0)) / 100)
-      const percentage = input.percentage ?? (total > 0 ? Math.round((amount / total) * 100) : 0)
-      invoice = {
-        id: newId('inv'),
+      const amount = input.amount ?? Math.round((d.rawAmount || 0) * (input.percentage ?? 0)) / 100
+      const fields = {
         type: input.type,
         label: input.label ?? input.type,
         amount,
-        formattedAmount: formatMoney(amount, settings),
-        percentage: Math.min(percentage, 100),
         status: input.status,
         dueDate: parseDue(input.dueDate, 'dueDate'),
-        paidAt: input.status === 'Paid' ? new Date().toISOString() : undefined,
         paymentLink: input.paymentLink,
       }
+      invoice = newInvoice(generateId('inv'), fields, d, settings)
+      if (input.percentage !== undefined) invoice.percentage = input.percentage
       d.invoices = [...(d.invoices ?? []), invoice]
       return d
     })
@@ -77,27 +74,23 @@ export const updateInvoice = defineOperation({
     const settings = await moneySettings()
     let updated: InvoiceMilestone | undefined
     const deal = await mutateDeal(ctx, input.id, (d) => {
-      const inv = findInvoice(d, input.invoiceId)
-      if (input.status !== undefined) {
-        if (input.status === 'Paid' && inv.status !== 'Paid') inv.paidAt = new Date().toISOString()
-        if (input.status !== 'Paid') inv.paidAt = undefined
-        inv.status = input.status
-      }
-      if (input.amount !== undefined) {
-        inv.amount = input.amount
-        inv.formattedAmount = formatMoney(input.amount, settings)
-        if (d.rawAmount > 0) inv.percentage = Math.min(100, Math.round((input.amount / d.rawAmount) * 100))
-      }
-      if (input.label !== undefined) inv.label = input.label
-      if (input.dueDate !== undefined) inv.dueDate = parseDue(input.dueDate, 'dueDate')
-      if (input.paymentLink !== undefined) inv.paymentLink = input.paymentLink ?? undefined
-      updated = inv
+      const current = findInvoice(d, input.invoiceId)
+      const { status, amount, label } = input
+      updated = editInvoice(
+        current,
+        {
+          ...(status !== undefined && { status }),
+          ...(amount !== undefined && { amount }),
+          ...(label !== undefined && { label }),
+          ...(input.dueDate !== undefined && { dueDate: parseDue(input.dueDate, 'dueDate') }),
+          ...(input.paymentLink !== undefined && { paymentLink: input.paymentLink ?? undefined }),
+        },
+        d,
+        settings
+      )
+      d.invoices = d.invoices!.map((i) => (i === current ? updated! : i))
       return d
     })
     return { invoice: updated!, deal }
   },
 })
-
-// -------------------------------------------------------------
-// Clients
-// -------------------------------------------------------------

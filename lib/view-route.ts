@@ -2,9 +2,11 @@
 
 export const VIEWS = ['Home', 'Clients', 'Deals', 'Settings'] as const
 
+/** 'Deal' is a single deal; the rest are in the navigation */
+export type View = (typeof VIEWS)[number] | 'Deal'
+
 export interface Route {
-  /** One of VIEWS, or 'Deal' for a single deal */
-  view: string
+  view: View
   dealId: string | null
 }
 

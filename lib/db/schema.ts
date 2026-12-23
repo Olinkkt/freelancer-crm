@@ -90,6 +90,7 @@ interface ApiAuditLogTable {
   dry_run: number // 0 or 1
   idempotency_key: string | null
   response: string | null // JSON, replayed for idempotent retries
+  request_hash: string | null // the input the idempotency key was first used with
 }
 
 /** One row ('default'): where the Invoicer lives and the token to push clients with */

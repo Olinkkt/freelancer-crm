@@ -11,7 +11,7 @@ export const API_ERROR_CODES = [
   'rate_limited',
   'internal_error',
 ] as const
-export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
+type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 const STATUS: Record<ApiErrorCode, number> = {
   unauthorized: 401,

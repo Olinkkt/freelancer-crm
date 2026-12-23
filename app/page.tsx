@@ -1,105 +1,76 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { getDynamicGreeting } from '@/lib/date-utils'
-import { Deal, Contact, FollowUpItem, OPEN_DEAL_STAGES } from '@/lib/crm-types'
-import { useModKey } from '@/lib/use-mod-key'
-import { CommandPalette, PaletteActionType } from '@/components/command-palette/command-palette'
-import { currentWork } from '@/lib/client-work'
-import { NotesModal } from '@/components/modals/notes-modal'
-import { ShortcutsModal } from '@/components/modals/shortcuts-modal'
-import { NewDealModal } from '@/components/modals/new-deal-modal'
-import { NewContactModal } from '@/components/modals/new-contact-modal'
-import { ContactPreviewModal } from '@/components/modals/contact-preview-modal'
-import { EditFollowUpModal } from '@/components/modals/edit-follow-up-modal'
-import { useShortcuts } from '@/lib/use-shortcuts'
-import { useViewRoute } from '@/lib/use-view-route'
-import { useGlobalShortcuts } from '@/lib/use-global-shortcuts'
-import { useToasts } from '@/lib/use-toasts'
-import { bindingLabel } from '@/lib/shortcuts'
-import { pipelineAmount } from '@/lib/pipeline'
-import { EditSettingsModal } from '@/components/modals/edit-settings-modal'
-import { DealDetail } from '@/components/deals/deal-detail'
-import { DataToggle } from '@/components/dev/data-toggle'
-import { ToastHUD } from '@/components/ui/toast-hud'
+import { useEffect, useMemo, useState } from 'react'
 import { OperatorGate } from '@/components/auth/operator-gate'
 import { SetupWizard } from '@/components/auth/setup-wizard'
+import { CommandPalette } from '@/components/command-palette/command-palette'
+import type { PaletteCommands } from '@/components/command-palette/palette-items'
+import { DealDetail } from '@/components/deals/deal-detail'
+import { DataToggle } from '@/components/dev/data-toggle'
+import { CalendarFeedModal } from '@/components/modals/calendar-feed-modal'
+import { ClientModal } from '@/components/modals/client-modal'
+import { ClientPreviewModal } from '@/components/modals/client-preview-modal'
+import { DealModal } from '@/components/modals/deal-modal'
+import { FollowUpModal } from '@/components/modals/follow-up-modal'
+import { NotesModal } from '@/components/modals/notes-modal'
+import { ProfileModal } from '@/components/modals/profile-modal'
+import { ShortcutsModal } from '@/components/modals/shortcuts-modal'
 import { Sidebar } from '@/components/shell/sidebar'
 import { Topbar } from '@/components/shell/topbar'
+import { ToastHUD } from '@/components/ui/toast-hud'
 import { ClientsView } from '@/components/views/clients-view'
 import { DealsView } from '@/components/views/deals-view'
 import { HomeView } from '@/components/views/home-view'
 import { SettingsView } from '@/components/views/settings-view'
-import { useWorkspace } from '@/lib/use-workspace'
+import { currentWork } from '@/lib/client-work'
+import { Contact, Deal, FollowUpItem } from '@/lib/crm-types'
 import { safeReturnTo } from '@/lib/oauth/return-to'
+import { bindingLabel } from '@/lib/shortcuts'
+import { useGlobalShortcuts } from '@/lib/use-global-shortcuts'
+import { useModKey } from '@/lib/use-mod-key'
+import { useShortcuts } from '@/lib/use-shortcuts'
+import { useToasts } from '@/lib/use-toasts'
+import { useViewRoute } from '@/lib/use-view-route'
+import { useWorkspace } from '@/lib/use-workspace'
+
+/** The one modal that is open, with what it is about. The palette is separate: it opens over a modal. */
+type OpenModal =
+  | { type: 'deal'; deal?: Deal; clientName?: string }
+  | { type: 'client'; client?: Contact }
+  | { type: 'client-preview'; clientId: string }
+  | { type: 'follow-up'; followUp: FollowUpItem }
+  | { type: 'notes'; dealId: string }
+  | { type: 'shortcuts' }
+  | { type: 'profile' }
+  | { type: 'calendar-feed' }
 
 export default function Page() {
   const modKey = useModKey()
   const shortcuts = useShortcuts()
   const { activeView, openDealId, dealReturnView, navigate, openDeal: openDealRoute, closeDeal } = useViewRoute()
-
-  const [greeting, setGreeting] = useState<string>('')
-
-
-  /** Search text of the Clients view (set by the palette when you pick a client) */
-  const [contactSearch, setContactSearch] = useState('')
-  // Modals State
-  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
-  /** Deal whose notes the palette should open on (set by "Notes" on a deal row) */
-  const [notesDealId, setNotesDealId] = useState<string | null>(null)
-  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
-  const [isNewDealOpen, setIsNewDealOpen] = useState(false)
-  const [isNewContactOpen, setIsNewContactOpen] = useState(false)
-  const [prefilledClient, setPrefilledClient] = useState<string | undefined>(undefined)
-
-  // Editing state for entities
-  const [editingDeal, setEditingDeal] = useState<Deal | null>(null)
-  const [editingContact, setEditingContact] = useState<Contact | null>(null)
-  const [previewContact, setPreviewContact] = useState<Contact | null>(null)
-  const [editingFollowUp, setEditingFollowUp] = useState<FollowUpItem | null>(null)
-  const [isEditSettingsOpen, setIsEditSettingsOpen] = useState(false)
-  const [settingsModalInitialTab, setSettingsModalInitialTab] = useState<'profile' | 'calendar'>('profile')
-
   const { toasts, addToast, dismissToast } = useToasts()
+  const workspace = useWorkspace(addToast)
+  const { deals, contacts, followUps, settings, isLoading, hasData, authRequired, isAuthenticated, isSetupComplete } =
+    workspace
 
-  const {
-    deals,
-    contacts,
-    followUps,
-    completedFollowUps,
-    isLoading,
-    hasData,
-    authRequired,
-    isAuthenticated,
-    setIsAuthenticated,
-    isSetupComplete,
-    setIsSetupComplete,
-    currentSettings,
-    setCurrentSettings,
-    loadData,
-    handleAddDeal,
-    handleAddContact,
-    handleUpdateDeal,
-    handleUpdateContact,
-    handleUpdateFollowUp,
-    handleDeleteDeal,
-    handleDeleteContact,
-    handleDeleteFollowUp,
-    handleMoveDealStage,
-    handleChecklistChange,
-    toggleFollowUp,
-    handleLockWorkspace,
-  } = useWorkspace(addToast)
+  const [modal, setModal] = useState<OpenModal | null>(null)
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
 
-  // Greeting follows the operator's name, including after it is edited in Settings
-  useEffect(() => {
-    if (!currentSettings.isClaimed) return
-    setGreeting(getDynamicGreeting(currentSettings.operatorName.trim().split(' ')[0]))
-  }, [currentSettings])
+  const isLocked = authRequired && !isAuthenticated
+  const isReady = !isLoading && isSetupComplete && !isLocked
+  const openedDeal = openDealId ? deals.find((d) => d.id === openDealId) : undefined
+
+  const closeModal = () => setModal(null)
+  const openDeal = (deal: Deal) => openDealRoute(deal.id)
+  const openNotes = (deal: Deal) => setModal({ type: 'notes', dealId: deal.id })
+  const newDeal = () => setModal({ type: 'deal' })
+  const editDeal = (deal: Deal) => setModal({ type: 'deal', deal })
+  const newClient = () => setModal({ type: 'client' })
+  const editClient = (client: Contact) => setModal({ type: 'client', client })
 
   // ?next=/oauth/authorize… (an app asking for OAuth access): once unlocked, go back to its consent page
   useEffect(() => {
-    if (isLoading || !isSetupComplete || (authRequired && !isAuthenticated)) return
+    if (!isReady) return
     const target = safeReturnTo(new URL(window.location.href).searchParams.get('next'), window.location.origin)
     if (!target) return
     // If the server still sees no session it sends us straight back: go once, never loop
@@ -107,324 +78,260 @@ export default function Page() {
     if (sessionStorage.getItem(key) === target) return
     sessionStorage.setItem(key, target)
     window.location.replace(target)
-  }, [isLoading, isSetupComplete, authRequired, isAuthenticated])
-
-  // ?settings=open deep link opens the settings modal
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const url = new URL(window.location.href)
-    if (url.searchParams.get('settings') !== 'open') return
-    setIsEditSettingsOpen(true)
-    url.searchParams.delete('settings')
-    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
-  }, [])
-
-  useGlobalShortcuts({
-    activeView,
-    isPaletteOpen,
-    notesDealId,
-    isShortcutsOpen,
-    isNewDealOpen,
-    isNewContactOpen,
-    isRowModalOpen: previewContact !== null || editingFollowUp !== null || isEditSettingsOpen,
-    navigate,
-    closeDeal,
-    setIsPaletteOpen,
-    setIsShortcutsOpen,
-    setIsNewDealOpen,
-    setIsNewContactOpen,
-    addToast,
-  })
-
-  // Clicking a deal opens its in-app subpage; Back / Esc returns to where you were
-  const openDeal = (deal: Deal) => openDealRoute(deal.id)
-  const openedDeal = openDealId ? deals.find((d) => d.id === openDealId) ?? null : null
+  }, [isReady])
 
   // The open deal is gone (deleted, or an old link). Wait for the data before deciding.
   useEffect(() => {
     if (hasData && activeView === 'Deal' && !openedDeal) navigate(dealReturnView, 'replace')
   }, [hasData, activeView, openedDeal, dealReturnView, navigate])
 
-  // Deal notes open in their own light modal
-  const openDealNotes = (deal: Deal) => setNotesDealId(deal.id)
+  useGlobalShortcuts({
+    enabled: isReady,
+    togglePalette: () => setIsPaletteOpen((open) => !open),
+    onEscape: activeView === 'Deal' ? closeDeal : undefined,
+    actions: {
+      help: () => setModal({ type: 'shortcuts' }),
+      newDeal,
+      newClient,
+      goHome: () => navigate('Home'),
+      goDeals: () => navigate('Deals'),
+      goClients: () => navigate('Clients'),
+      goSettings: () => navigate('Settings'),
+    },
+  })
 
-  // Handle Command Palette Selection
-  const handlePaletteAction = (actionType: PaletteActionType, payload?: any) => {
-    switch (actionType) {
-      case 'navigate':
-        if (typeof payload === 'string') {
-          navigate(payload)
-          addToast(`Navigated to ${payload}`)
-        }
-        break
-      case 'new_deal':
-        setIsNewDealOpen(true)
-        break
-      case 'new_contact':
-        setIsNewContactOpen(true)
-        break
-      case 'show_shortcuts':
-        setIsShortcutsOpen(true)
-        break
-      case 'open_deal':
-        if (payload?.id) {
-          openDeal(payload)
-        }
-        break
-      case 'open_contact':
+  const paletteCommands = useMemo<PaletteCommands>(
+    () => ({
+      navigate,
+      newDeal: () => setModal({ type: 'deal' }),
+      newClient: () => setModal({ type: 'client' }),
+      showShortcuts: () => setModal({ type: 'shortcuts' }),
+      openDeal: (deal) => {
+        setModal(null)
+        openDealRoute(deal.id)
+      },
+      openClient: (client) => {
         navigate('Clients')
-        if (payload?.name) setContactSearch(payload.name)
-        break
-      case 'open_deal_notes':
-        setNotesDealId(payload)
-        break
-      case 'open_scratchpad':
-        setIsPaletteOpen(true)
-        break
-      default:
-        break
-    }
-  }
-
-  const openDeals = deals.filter((d) => OPEN_DEAL_STAGES.includes(d.stage))
-
+        setModal({ type: 'client-preview', clientId: client.id })
+      },
+      openNotes: (dealId) => setModal({ type: 'notes', dealId }),
+    }),
+    [navigate, openDealRoute]
+  )
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-full bg-[#f7f8fa] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-[#266df0] border-t-transparent animate-spin" />
-          <p className="text-xs text-[#8f99a8] font-mono">Initializing workspace...</p>
-        </div>
+      <div className="min-h-screen w-full bg-[#f7f8fa] flex flex-col items-center justify-center gap-3" role="status">
+        <div className="w-8 h-8 rounded-full border-2 border-[#266df0] border-t-transparent animate-spin" />
+        <p className="text-xs text-slate-600">Loading workspace…</p>
       </div>
     )
   }
 
-  // 1. FIRST-RUN SETUP WIZARD (Claim workspace)
   if (!isSetupComplete) {
     return (
       <SetupWizard
         envAuthRequired={authRequired}
-        onSetupComplete={(newSettings) => {
-          setCurrentSettings(newSettings)
-          setIsSetupComplete(true)
-          setIsAuthenticated(true)
-          loadData()
-          addToast(`Welcome to your workspace, ${newSettings.operatorName}!`)
+        onSetupComplete={(claimed) => {
+          workspace.unlock()
+          addToast(`Welcome to your workspace, ${claimed.operatorName}!`)
         }}
       />
     )
   }
 
-  // 2. OPERATOR LOCK GATE
-  if (authRequired && !isAuthenticated) {
+  if (isLocked) {
+    return <OperatorGate operatorName={settings.operatorName} onAuthenticated={workspace.unlock} />
+  }
+
+  const renderView = () => {
+    if (activeView === 'Deal' && openedDeal) {
+      return (
+        <DealDetail
+          deal={openedDeal}
+          settings={settings}
+          onBack={closeDeal}
+          onEdit={editDeal}
+          onOpenNotes={openNotes}
+          onMoveStage={workspace.moveDealStage}
+          onTaskChange={workspace.changeTask}
+          onInvoiceChange={workspace.changeInvoice}
+          onError={(message) => addToast(message, undefined, 'warning')}
+        />
+      )
+    }
+    if (activeView === 'Deals') {
+      return (
+        <DealsView
+          deals={deals}
+          settings={settings}
+          onNewDeal={newDeal}
+          onOpenDeal={openDeal}
+          onEditDeal={editDeal}
+          onMoveDealStage={workspace.moveDealStage}
+          onDeleteDeal={workspace.deleteDeal}
+          onOpenNotes={openNotes}
+        />
+      )
+    }
+    if (activeView === 'Clients') {
+      return (
+        <ClientsView
+          clients={contacts}
+          deals={deals}
+          settings={settings}
+          onAddClient={newClient}
+          onPreviewClient={(client) => setModal({ type: 'client-preview', clientId: client.id })}
+          onEditClient={editClient}
+          onCreateDeal={(client) => setModal({ type: 'deal', clientName: client.name })}
+          onDeleteClient={workspace.deleteClient}
+        />
+      )
+    }
+    if (activeView === 'Settings') {
+      return (
+        <SettingsView
+          settings={settings}
+          authRequired={authRequired}
+          deals={deals}
+          contacts={contacts}
+          followUps={followUps}
+          addToast={addToast}
+          onLock={workspace.lock}
+          onEditProfile={() => setModal({ type: 'profile' })}
+          onShowCalendarFeed={() => setModal({ type: 'calendar-feed' })}
+          onRestored={workspace.loadData}
+        />
+      )
+    }
     return (
-      <OperatorGate
-        operatorName={currentSettings.operatorName}
-        onAuthenticated={() => {
-          setIsAuthenticated(true)
-          loadData()
-        }}
+      <HomeView
+        operatorName={settings.operatorName}
+        deals={deals}
+        followUps={followUps}
+        onOpenDeal={openDeal}
+        onToggleFollowUp={workspace.toggleFollowUp}
+        onEditFollowUp={(followUp) => setModal({ type: 'follow-up', followUp })}
+        onDeleteFollowUp={workspace.deleteFollowUp}
+        onNewDeal={newDeal}
+        onShowDeals={() => navigate('Deals')}
       />
     )
+  }
+
+  const renderModal = () => {
+    switch (modal?.type) {
+      case 'deal':
+        return (
+          <DealModal
+            deal={modal.deal}
+            clientName={modal.clientName}
+            clients={contacts}
+            settings={settings}
+            onClose={closeModal}
+            onAdd={workspace.addDeal}
+            onUpdate={workspace.updateDeal}
+          />
+        )
+      case 'client':
+        return (
+          <ClientModal
+            client={modal.client}
+            onClose={closeModal}
+            onAdd={workspace.addClient}
+            onUpdate={workspace.updateClient}
+          />
+        )
+      case 'client-preview': {
+        const client = contacts.find((c) => c.id === modal.clientId)
+        if (!client) return null
+        return (
+          <ClientPreviewModal
+            client={client}
+            work={currentWork(deals, client.id)}
+            onClose={closeModal}
+            onEdit={() => editClient(client)}
+            onOpenDeal={(deal) => {
+              closeModal()
+              openDeal(deal)
+            }}
+          />
+        )
+      }
+      case 'follow-up':
+        return <FollowUpModal followUp={modal.followUp} onClose={closeModal} onUpdate={workspace.updateFollowUp} />
+      case 'notes': {
+        const deal = deals.find((d) => d.id === modal.dealId)
+        if (!deal) return null
+        return (
+          <NotesModal
+            deal={deal}
+            deals={deals}
+            onSwitch={(dealId) => setModal({ type: 'notes', dealId })}
+            onClose={closeModal}
+            onSave={workspace.saveNotes}
+          />
+        )
+      }
+      case 'shortcuts':
+        return <ShortcutsModal onClose={closeModal} />
+      case 'profile':
+        return (
+          <ProfileModal
+            settings={settings}
+            onClose={closeModal}
+            onSaved={(updated) => {
+              workspace.setSettings(updated)
+              addToast('Preferences saved')
+              // A first passcode turns the lock on
+              workspace.loadData()
+            }}
+          />
+        )
+      case 'calendar-feed':
+        return <CalendarFeedModal onClose={closeModal} />
+      default:
+        return null
+    }
   }
 
   return (
     <div className="app-shell">
       <Sidebar
-        operatorName={currentSettings.operatorName}
+        operatorName={settings.operatorName}
         activeView={activeView}
         clientCount={contacts.length}
         dealCount={deals.length}
         onNavigate={navigate}
       />
 
-      {/* MAIN CONTENT AREA */}
       <main className="main-content">
         <Topbar
-          operatorName={currentSettings.operatorName}
+          operatorName={settings.operatorName}
           activeView={activeView}
           openedDealTitle={activeView === 'Deal' ? openedDeal?.title : undefined}
           dealReturnView={dealReturnView}
           searchKey={bindingLabel(shortcuts.palette, modKey)}
           onBack={closeDeal}
           onSearch={() => setIsPaletteOpen(true)}
+          onProfile={() => navigate('Settings')}
         />
-
-        {/* VIEW CONTAINER */}
-        <div className="content-wrap">
-          {activeView === 'Deal' && openedDeal ? (
-            /* DEAL VIEW: one deal, CRM info + PM progress */
-            <DealDetail
-              deal={openedDeal}
-              settings={currentSettings}
-              onBack={closeDeal}
-              onEdit={(deal) => {
-                setEditingDeal(deal)
-                setIsNewDealOpen(true)
-              }}
-              onOpenNotes={openDealNotes}
-              onMoveStage={handleMoveDealStage}
-              onChecklistChange={handleChecklistChange}
-            />
-          ) : activeView === 'Deals' ? (
-            /* DEALS VIEW (list) */
-            <DealsView
-              deals={deals}
-              settings={currentSettings}
-              onNewDeal={() => setIsNewDealOpen(true)}
-              onOpenDeal={openDeal}
-              onEditDeal={(deal) => {
-                setEditingDeal(deal)
-                setIsNewDealOpen(true)
-              }}
-              onMoveDealStage={handleMoveDealStage}
-              onDeleteDeal={handleDeleteDeal}
-              onOpenNotes={openDealNotes}
-            />
-          ) : activeView === 'Clients' ? (
-            /* CLIENTS VIEW */
-            <ClientsView
-              contacts={contacts}
-              openDeals={openDeals}
-              deals={deals}
-              pipelineAmount={pipelineAmount(openDeals)}
-              settings={currentSettings}
-              search={contactSearch}
-              onSearchChange={setContactSearch}
-              onAddClient={() => setIsNewContactOpen(true)}
-              onPreviewClient={setPreviewContact}
-              onEditClient={(contact) => {
-                setEditingContact(contact)
-                setIsNewContactOpen(true)
-              }}
-              onCreateDeal={(contact) => {
-                setPrefilledClient(contact.name)
-                setIsNewDealOpen(true)
-              }}
-              onDeleteClient={handleDeleteContact}
-            />
-          ) : activeView === 'Settings' ? (
-            /* SETTINGS VIEW */
-            <SettingsView
-              settings={currentSettings}
-              authRequired={authRequired}
-              deals={deals}
-              contacts={contacts}
-              followUps={followUps}
-              addToast={addToast}
-              onLock={handleLockWorkspace}
-              onEditSettings={(tab) => {
-                setSettingsModalInitialTab(tab)
-                setIsEditSettingsOpen(true)
-              }}
-              onRestored={loadData}
-            />
-
-          ) : (
-            /* HOME VIEW: Today */
-            <HomeView
-              greeting={greeting}
-              deals={deals}
-              followUps={followUps}
-              completedFollowUps={completedFollowUps}
-              onOpenDeal={openDeal}
-              onToggleFollowUp={toggleFollowUp}
-              onEditFollowUp={setEditingFollowUp}
-              onDeleteFollowUp={handleDeleteFollowUp}
-              onNewDeal={() => setIsNewDealOpen(true)}
-              onShowDeals={() => navigate('Deals')}
-            />
-          )}
-        </div>
+        <div className="content-wrap">{renderView()}</div>
       </main>
 
       {process.env.NODE_ENV !== 'production' && <DataToggle />}
 
-      {/* COMMAND PALETTE */}
-      <CommandPalette
-        isOpen={isPaletteOpen}
-        onClose={() => setIsPaletteOpen(false)}
-        onSelectAction={handlePaletteAction}
-        deals={deals}
-        contacts={contacts}
-        onUpdateDeal={handleUpdateDeal}
-      />
+      {renderModal()}
 
-      <NotesModal
-        deal={deals.find((d) => d.id === notesDealId) ?? null}
-        onClose={() => setNotesDealId(null)}
-        onSave={handleUpdateDeal}
-      />
+      {isPaletteOpen && (
+        <CommandPalette
+          deals={deals}
+          clients={contacts}
+          commands={paletteCommands}
+          onClose={() => setIsPaletteOpen(false)}
+        />
+      )}
 
-      {/* SHORTCUTS CHEATSHEET MODAL (?) */}
-      <ShortcutsModal
-        isOpen={isShortcutsOpen}
-        onClose={() => setIsShortcutsOpen(false)}
-      />
-
-      {/* QUICK ADD / EDIT DEAL MODAL (N) */}
-      <NewDealModal
-        isOpen={isNewDealOpen}
-        onClose={() => {
-          setIsNewDealOpen(false)
-          setEditingDeal(null)
-          setPrefilledClient(undefined)
-        }}
-        onAddDeal={handleAddDeal}
-        clients={contacts}
-        initialClientName={prefilledClient}
-        dealToEdit={editingDeal}
-        onUpdateDeal={handleUpdateDeal}
-        settings={currentSettings}
-      />
-
-      <ContactPreviewModal
-        contact={previewContact}
-        work={previewContact ? currentWork(deals, previewContact.id) : []}
-        onClose={() => setPreviewContact(null)}
-        onOpenDeal={(deal) => {
-          setPreviewContact(null)
-          openDeal(deal)
-        }}
-      />
-
-      {/* QUICK ADD / EDIT CONTACT MODAL (C) */}
-      <NewContactModal
-        isOpen={isNewContactOpen}
-        onClose={() => {
-          setIsNewContactOpen(false)
-          setEditingContact(null)
-        }}
-        onAddContact={handleAddContact}
-        contactToEdit={editingContact}
-        onUpdateContact={handleUpdateContact}
-      />
-
-      {/* EDIT FOLLOW-UP MODAL */}
-      <EditFollowUpModal
-        isOpen={!!editingFollowUp}
-        onClose={() => setEditingFollowUp(null)}
-        followUp={editingFollowUp}
-        onUpdateFollowUp={handleUpdateFollowUp}
-      />
-
-      {/* EDIT SETTINGS & PREFERENCES MODAL */}
-      <EditSettingsModal
-        isOpen={isEditSettingsOpen}
-        onClose={() => {
-          setIsEditSettingsOpen(false)
-        }}
-        currentSettings={currentSettings}
-        onSettingsUpdated={(updated) => {
-          setCurrentSettings(updated)
-          addToast('Preferences saved successfully')
-        }}
-        initialTab={settingsModalInitialTab}
-        onToast={addToast}
-      />
-
-      {/* FLOATING TOAST HUD */}
       <ToastHUD toasts={toasts} onDismiss={dismissToast} />
     </div>
   )

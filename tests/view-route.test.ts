@@ -7,7 +7,7 @@ describe('view routes', () => {
     for (const view of VIEWS) {
       assert.deepEqual(parseHash(toHash({ view, dealId: null })), { view, dealId: null })
     }
-    const deal = { view: 'Deal', dealId: 'deal-1/a b' }
+    const deal = { view: 'Deal' as const, dealId: 'deal-1/a b' }
     assert.deepEqual(parseHash(toHash(deal)), deal)
   })
 

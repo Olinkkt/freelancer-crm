@@ -1,40 +1,27 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
 
 :root {
   /* Colors from DESIGN.md */
-  --color-page-canvas: #ffffff;
   --color-ink-black: #1c1d1f;
   --color-graphite: #232529;
   --color-obsidian: #101113;
   --color-carbon: #2e3238;
   --color-slate-500: #505967;
-  --color-slate-600: #6f7988;
-  --color-slate-700: #8f99a8;
-  --color-fog-400: #9fa1a7;
-  --color-mist-300: #b5bdc9;
+  /* Secondary text. All three pass WCAG AA (4.5:1) on white and on the page background. */
+  --color-slate-600: #616b7a;
+  --color-slate-700: #687180;
+  --color-fog-400: #687180;
   --color-cloud-200: #cad0d9;
-  --color-cloud-100: #d3d8df;
   --color-mist-50: #e4e7ec;
   --color-haze: #eeeff1;
   --color-paper: #f4f5f6;
   --color-cobalt-core: #266df0;
   --color-cobalt-bright: #407ff2;
-  --color-cobalt-soft: #538bf3;
   --color-periwinkle: #bad0fa;
   --color-ice-wash: #e4edff;
-  --color-onyx-footer: #000000;
-
-  /* Typography */
-  --font-inter: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-weight-regular: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
 
   /* Border Radii per DESIGN.md */
-  --radius-tabs: 10px;
   --radius-cards: 12px;
   --radius-badges: 7px;
   --radius-inputs: 10px;
@@ -43,15 +30,11 @@
   /* Blue-tinted subtle shadows per DESIGN.md */
   --shadow-subtle: rgb(238, 239, 241) 0px 0px 0px 1px inset;
   --shadow-subtle-2: rgba(28, 40, 64, 0.1) 0px 2px 3px -2px, rgba(28, 40, 64, 0.04) 0px 4px 6px -2px;
-  --shadow-subtle-3: rgba(28, 40, 64, 0.18) 0px 0px 2px 0px, rgba(0, 0, 0, 0.04) 0px 1px 3px 0px;
-  --shadow-sm: rgba(28, 40, 64, 0.06) 0px 2px 6px 0px, rgba(28, 40, 64, 0.08) 0px 6px 20px -2px;
-  --shadow-xl: rgba(0, 0, 0, 0.04) 0px 12px 30px 0px;
 
   /* Semantic Aliases */
   --background: #f7f8fa;
   --foreground: #1c1d1f;
   --border: #e4e7ec;
-  --muted: #6f7988;
   --blue: #266df0;
   --ink: #232529;
   --paper: #f4f5f6;
@@ -79,7 +62,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   font-feature-settings: 'ss03' on;
   letter-spacing: -0.01em;
@@ -158,7 +141,7 @@ button {
   margin: 0 10px 8px;
   color: var(--color-fog-400);
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
   letter-spacing: 0.08em;
   font-weight: 600;
@@ -218,12 +201,17 @@ button {
 
 .breadcrumbs {
   display: flex;
+  min-width: 0;
   gap: 10px;
   color: var(--color-fog-400);
   font-size: 12px;
 }
 
 .breadcrumbs strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-slate-500);
   font-weight: 500;
 }
@@ -253,6 +241,7 @@ button {
 }
 
 .avatar {
+  flex-shrink: 0;
   border: 0;
   width: 32px;
   height: 32px;
@@ -282,7 +271,7 @@ button {
   color: var(--color-slate-700);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -368,6 +357,7 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius-cards);
   box-shadow: var(--shadow-subtle-2);
+  padding: 20px 22px;
 }
 
 .metric-label {
@@ -381,10 +371,6 @@ button {
 .warning {
   color: #c4882b;
   font-weight: 600;
-}
-
-.panel {
-  padding: 20px 22px;
 }
 
 .panel-heading {
@@ -446,7 +432,10 @@ button {
   font-size: 11px;
 }
 
-/* Pipeline List */
+.followup-row time.overdue {
+  color: #d92d20;
+  font-weight: 600;
+}
 
 /* Deal & Company Summaries */
 .deal-summary, .company-summary {
@@ -483,7 +472,7 @@ button {
 
 .deal-summary small, .company-summary small {
   color: var(--color-fog-400);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* Tables & Rows */
@@ -675,7 +664,7 @@ button {
   color: var(--color-fog-400);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -715,14 +704,10 @@ button {
   gap: 2px;
 }
 
-/* Modals & Backdrop */
-
 .full {
   width: 100%;
   margin-top: 8px;
 }
-
-/* Settings View Styles */
 
 .avatar.large {
   display: grid;
@@ -739,14 +724,12 @@ button {
   display: none;
 }
 
-/* Responsive queries */
-
 /* Deal subpage (one deal: CRM info + PM progress) */
 .deal-stage-group-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: #b0b5bc;
+  color: var(--color-slate-700);
 }
 
 .deal-stage-steps {
@@ -819,7 +802,7 @@ button {
 
 .deal-stage-menu button small {
   font-size: 11px;
-  color: #8f99a8;
+  color: var(--color-slate-700);
 }
 
 .deal-detail-grid {
@@ -863,7 +846,7 @@ button {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8f99a8;
+  color: var(--color-slate-700);
 }
 .home-empty {
   padding: 28px 0 8px;
@@ -921,7 +904,7 @@ button {
   color: var(--color-slate-600);
   cursor: pointer;
 }
-.today-waiting-toggle span:last-of-type { color: #8f99a8; font-size: 11px; }
+.today-waiting-toggle span:last-of-type { color: var(--color-slate-700); font-size: 11px; }
 .today-waiting-toggle svg:last-child { margin-left: auto; }
 @media (max-width: 900px) {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
@@ -947,13 +930,13 @@ button {
 
 .today-group-head span {
   font-size: 11px;
-  color: #8f99a8;
+  color: var(--color-slate-700);
 }
 
 .today-empty {
   padding: 10px 0;
   font-size: 12px;
-  color: #8f99a8;
+  color: var(--color-slate-700);
 }
 
 .today-row-main {
@@ -1098,7 +1081,7 @@ button {
   top: calc(100% + 6px);
   left: 0;
   font-size: 11px;
-  color: #8f99a8;
+  color: var(--color-slate-700);
   white-space: nowrap;
 }
 
@@ -1207,14 +1190,19 @@ button {
   .main-content { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .breadcrumbs > span { display: none; }
   .deal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .deals-list-head, .deals-list-row { grid-template-columns: minmax(0, 1fr) 96px 34px; gap: 12px; }
-  .deals-list-head > :nth-child(3), .deals-list-head > :nth-child(4),
-  .deals-list-row > :nth-child(3), .deals-list-row > :nth-child(4) { display: none; }
+  /* Two lines per deal: title, stage and menu, then the next action and the value */
+  .deals-list-head, .deals-list-row { grid-template-columns: minmax(0, 1fr) auto 34px; gap: 6px 12px; }
+  .deals-list-row { padding-block: 12px; }
+  .deals-list-head > :nth-child(3), .deals-list-head > :nth-child(4) { display: none; }
+  .deals-list-row > :nth-child(5) { grid-column: 3; grid-row: 1; }
+  .deals-list-row > :nth-child(4) { grid-column: 1; grid-row: 2; padding-left: 40px; }
+  .deals-list-row > :nth-child(3) { grid-column: 2 / 4; grid-row: 2; text-align: right; }
   .clients-list .deals-list-head, .clients-list .deals-list-row { grid-template-columns: minmax(0, 1fr) 34px; }
   .clients-list .deals-list-head > :nth-child(n+2):nth-child(-n+4),
   .clients-list .deals-list-row > :nth-child(n+2):nth-child(-n+4) { display: none; }
-  .top-actions { min-width: 0; }
-  .topbar-search { min-width: 0; flex-shrink: 1; }
+  .clients-list .deals-list-row > :nth-child(5) { grid-column: 2; }
+  .top-actions { min-width: 0; flex-shrink: 0; max-width: 62%; }
+  .topbar .topbar-search { min-width: 0; flex-shrink: 1; overflow: hidden; }
   .topbar-search .search-shortcut { display: none; }
   .topbar { padding: 0 18px; }
   .content-wrap { padding: 28px 16px 45px; }
@@ -1242,10 +1230,6 @@ button {
   .panel { padding: 18px 15px; }
   .page-heading h1 { font-size: 26px; }
 }
-
-/* Calendar styling */
-
-/* GTD Mandatory Next Action System */
 
 /* Topbar search matching design system */
 .topbar-search {
@@ -1286,8 +1270,8 @@ button {
 
 .topbar-search .search-shortcut {
   margin-left: auto;
-  font-size: 10px;
-  color: #b0b5bc;
+  font-size: 11px;
+  color: var(--color-slate-700);
   font-family: inherit;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -1297,46 +1281,7 @@ button {
   padding: 0 !important;
 }
 
-/* Deal notes modal: opacity/transform only so it opens without jank */
-.notes-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 6vh 16px 0;
-}
-.notes-modal-backdrop::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgb(16 20 28 / 0.3);
-}
-.notes-modal-panel {
-  width: 100%;
-  position: relative;
-  max-width: 920px;
-  height: 84vh;
-  display: flex;
-  flex-direction: column;
-  background: #fff;
-  border: 1px solid #e4e7ec;
-  border-radius: 12px;
-  box-shadow: 0 20px 40px -12px rgb(16 20 28 / 0.25);
-  overflow: hidden;
-  animation: notes-rise 150ms ease-out;
-  will-change: transform, opacity;
-}
-@keyframes notes-rise {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .notes-modal-backdrop, .notes-modal-panel { animation: none; }
-}
-
-/* Markdown preview in the notes modal */
+/* Rendered markdown: notes and task descriptions */
 .notes-md { line-height: 1.6; }
 .notes-md > * + * { margin-top: 0.6em; }
 .notes-md h1 { font-size: 18px; font-weight: 600; }
@@ -1345,6 +1290,7 @@ button {
 .notes-md ul, .notes-md ol { padding-left: 1.25em; }
 .notes-md ul { list-style: disc; }
 .notes-md ol { list-style: decimal; }
+.notes-md li:has(> input[type='checkbox'], > p > input[type='checkbox']) { list-style: none; margin-left: -1.25em; }
 .notes-md a { color: #266df0; text-decoration: underline; }
 .notes-md code { font-family: var(--font-mono, monospace); font-size: 12px; background: #edf0f3; padding: 1px 4px; border-radius: 4px; }
 .notes-md pre { background: #f5f7fa; padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
@@ -1364,6 +1310,7 @@ button {
   overflow-x: auto;
 }
 .board-col {
+  position: relative;
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: var(--radius-cards);
@@ -1409,7 +1356,8 @@ button {
   font-size: 13px;
   line-height: 1.35;
   color: var(--color-ink-black);
-  cursor: grab;
+  cursor: pointer;
+  animation: board-card-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .board-card:hover {
   border-color: var(--color-periwinkle);
@@ -1530,9 +1478,6 @@ button {
 
 /* Composer open/close: scale + fade + slight blur from the Add card button.
    Closed = out of flow instantly (no layout shift), then fades out in place. */
-.board-col {
-  position: relative;
-}
 .board-composer {
   display: none;
   position: absolute;
@@ -1563,9 +1508,6 @@ button {
     filter: blur(2px);
   }
 }
-.board-card {
-  animation: board-card-in 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
 @keyframes board-card-in {
   from {
     opacity: 0;
@@ -1587,15 +1529,13 @@ button {
 }
 
 /* Task details modal */
-.board-card { cursor: pointer; }
+.task-column { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--color-ink-black); }
+.task-column select { border: 1px solid var(--color-mist-50); border-radius: 8px; background: #fff; padding: 5px 10px; font-size: 13px; font-weight: 500; }
 .board-card-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .board-card-icon { color: var(--color-slate-700); }
-.notes-modal-panel.task-modal { height: auto; max-height: 84vh; max-width: 640px; }
 .task-modal-body { padding: 20px 22px 24px; overflow-y: auto; }
-.task-title-row { display: flex; align-items: center; gap: 12px; }
 .task-title-input {
-  flex: 1;
-  min-width: 0;
+  width: calc(100% + 8px);
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 4px 8px;
@@ -1618,7 +1558,6 @@ button {
   font-weight: 600;
   color: var(--color-ink-black);
 }
-.task-desc-head span { display: inline-flex; align-items: center; gap: 8px; }
 .task-edit-btn {
   border: 1px solid var(--color-mist-50);
   border-radius: 8px;
@@ -1644,7 +1583,6 @@ button {
   resize: vertical;
   outline: none;
 }
-.task-desc-view { font-size: 14px; color: var(--color-carbon); padding-left: 8px; }
 .task-desc-empty {
   display: block;
   width: 100%;
@@ -1660,8 +1598,7 @@ button {
 }
 .task-desc-empty:hover { background: var(--color-haze); }
 
-.notes-modal-backdrop.task-backdrop { align-items: center; padding: 16px; }
-.task-desc-view { cursor: text; border-radius: 8px; margin-left: -8px; padding: 6px 8px; margin-top: -6px; }
+.task-desc-view { font-size: 14px; color: var(--color-carbon); cursor: text; border-radius: 8px; margin: -6px 0 0 -8px; padding: 6px 8px; }
 .task-desc-view:hover { background: var(--color-paper); }
 .task-desc-view a { cursor: pointer; }
 

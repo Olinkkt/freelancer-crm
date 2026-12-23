@@ -1,99 +1,63 @@
-import { LayoutDashboard, Settings2, Users, WalletCards } from 'lucide-react'
-
-function NavItem({
-  icon: Icon,
-  label,
-  active = false,
-  badge,
-  onClick,
-}: {
-  icon: typeof LayoutDashboard
-  label: string
-  active?: boolean
-  badge?: string
-  onClick?: () => void
-}) {
-  return (
-    <button
-      className={`nav-item ${active ? 'active' : ''}`}
-      onClick={onClick}
-    >
-      <Icon size={17} strokeWidth={1.8} />
-      <span>{label}</span>
-      {badge && <span className="nav-badge">{badge}</span>}
-    </button>
-  )
-}
+import { LayoutDashboard, Settings2, Users, WalletCards, type LucideIcon } from 'lucide-react'
+import type { View } from '@/lib/view-route'
 
 interface Props {
   operatorName: string
-  activeView: string
+  activeView: View
   clientCount: number
   dealCount: number
-  onNavigate: (view: string) => void
+  onNavigate: (view: View) => void
 }
 
 /** Desktop sidebar plus the bottom nav that replaces it on phones */
 export function Sidebar({ operatorName, activeView, clientCount, dealCount, onNavigate }: Props) {
+  // A single deal belongs under Deals
+  const current = activeView === 'Deal' ? 'Deals' : activeView
+  const items: { view: View; icon: LucideIcon; badge?: number; group: 'Workspace' | 'Manage' }[] = [
+    { view: 'Home', icon: LayoutDashboard, group: 'Workspace' },
+    { view: 'Clients', icon: Users, badge: clientCount, group: 'Workspace' },
+    { view: 'Deals', icon: WalletCards, badge: dealCount, group: 'Workspace' },
+    { view: 'Settings', icon: Settings2, group: 'Manage' },
+  ]
+
   return (
     <>
-      {/* SIDEBAR */}
       <aside className="sidebar">
-
         <div className="brand">
           <span className="brand-mark">{operatorName.charAt(0) || 'S'}</span>
           <span>{operatorName}</span>
         </div>
         <nav className="nav-group" aria-label="Primary navigation">
-          <p className="nav-label">Workspace</p>
-          <NavItem
-            icon={LayoutDashboard}
-            label="Home"
-            active={activeView === 'Home'}
-            onClick={() => onNavigate('Home')}
-          />
-          <NavItem
-            icon={Users}
-            label="Clients"
-            badge={String(clientCount)}
-            active={activeView === 'Clients'}
-            onClick={() => onNavigate('Clients')}
-          />
-          <NavItem
-            icon={WalletCards}
-            label="Deals"
-            badge={String(dealCount)}
-            active={activeView === 'Deals'}
-            onClick={() => onNavigate('Deals')}
-          />
-          <p className="nav-label second">Manage</p>
-          <NavItem
-            icon={Settings2}
-            label="Settings"
-            active={activeView === 'Settings'}
-            onClick={() => onNavigate('Settings')}
-          />
+          {items.map(({ view, icon: Icon, badge, group }, i) => (
+            <div key={view} className="contents">
+              {group !== items[i - 1]?.group && <p className={`nav-label ${i > 0 ? 'second' : ''}`}>{group}</p>}
+              <button
+                type="button"
+                className={`nav-item ${current === view ? 'active' : ''}`}
+                aria-current={current === view ? 'page' : undefined}
+                onClick={() => onNavigate(view)}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                <span>{view}</span>
+                {badge !== undefined && <span className="nav-badge">{badge}</span>}
+              </button>
+            </div>
+          ))}
         </nav>
-
       </aside>
 
-      {/* MOBILE NAV (sidebar is hidden below 760px) */}
+      {/* The sidebar is hidden below 760px */}
       <nav className="mobile-nav" aria-label="Primary navigation (mobile)">
-        {[
-          { label: 'Home', icon: LayoutDashboard },
-          { label: 'Clients', icon: Users },
-          { label: 'Deals', icon: WalletCards },
-          { label: 'Settings', icon: Settings2 },
-        ].map(({ label, icon: Icon }) => (
+        {items.map(({ view, icon: Icon }) => (
           <button
-            key={label}
+            key={view}
             type="button"
-            className={activeView === label ? 'active' : ''}
-            aria-current={activeView === label ? 'page' : undefined}
-            onClick={() => onNavigate(label)}
+            className={current === view ? 'active' : ''}
+            aria-current={current === view ? 'page' : undefined}
+            onClick={() => onNavigate(view)}
           >
             <Icon size={19} strokeWidth={1.8} />
-            <span>{label}</span>
+            <span>{view}</span>
           </button>
         ))}
       </nav>

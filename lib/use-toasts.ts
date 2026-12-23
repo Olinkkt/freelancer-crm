@@ -1,28 +1,41 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import type { ToastHUDItem } from '@/components/ui/toast-hud'
 
-/** Floating toasts: the last two, each gone after 2.5 s */
+export interface Toast {
+  id: number
+  message: string
+  /** Small label on the right */
+  tag?: string
+  type: 'success' | 'warning'
+  leaving?: boolean
+}
+
+export type AddToast = (message: string, tag?: string, type?: Toast['type']) => void
+
+const VISIBLE = 2
+/** Problems stay longer: they need reading */
+const SHOWN_MS = { success: 2500, warning: 6000 }
+
+/** Floating toasts: the last two, each gone after a few seconds */
 export function useToasts() {
-  const [toasts, setToasts] = useState<ToastHUDItem[]>([])
-  const toastCounterRef = useRef(0)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const nextId = useRef(0)
 
   // Mark as leaving so it can fade out, then drop it
-  const dismissToast = useCallback((id: string) => {
+  const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)))
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
-    }, 150)
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 150)
   }, [])
 
-  const addToast = useCallback((message: string, shortcut?: string, type: ToastHUDItem['type'] = 'success') => {
-    toastCounterRef.current += 1
-    const rand = Math.random().toString(36).substring(2, 7)
-    const id = `toast-${Date.now()}-${toastCounterRef.current}-${rand}`
-    setToasts((prev) => [...prev.slice(-1), { id, message, shortcut, type }])
-    setTimeout(() => dismissToast(id), 2500)
-  }, [dismissToast])
+  const addToast: AddToast = useCallback(
+    (message, tag, type = 'success') => {
+      const id = nextId.current++
+      setToasts((prev) => [...prev.slice(1 - VISIBLE), { id, message, tag, type }])
+      setTimeout(() => dismissToast(id), SHOWN_MS[type])
+    },
+    [dismissToast]
+  )
 
   return { toasts, addToast, dismissToast }
 }

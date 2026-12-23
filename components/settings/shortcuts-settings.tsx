@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
+import { CARD, SettingsHeader } from '@/components/settings/parts'
 import { useModKey } from '@/lib/use-mod-key'
 import { resetShortcuts, setShortcut, useShortcuts } from '@/lib/use-shortcuts'
 import {
@@ -76,32 +77,33 @@ export function ShortcutsSettings() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pb-4 border-b border-[#e4e7ec]">
-        <div>
-          <h3 className="text-[16px] font-semibold text-[#1c1d1f] tracking-tight">Shortcuts</h3>
-          <p className="text-[13px] text-[#6f7988] mt-0.5">Click Edit, then press the keys you want.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative min-w-[200px]">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9fa1a7]" />
-            <input
-              type="text"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder="Search shortcuts..."
-              className="w-full pl-8 pr-3 py-1.5 text-[12px] bg-white border border-[#e4e7ec] rounded-[10px] focus:outline-none focus:border-[#266df0] focus:ring-1 focus:ring-[#266df0] placeholder:text-[#9fa1a7]"
-            />
+      <SettingsHeader
+        title="Shortcuts"
+        action={
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-[200px]">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700" />
+              <input
+                type="text"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Search shortcuts..."
+                className="w-full pl-8 pr-3 py-1.5 text-[12px] bg-white border border-[#e4e7ec] rounded-[10px] focus:outline-none focus:border-[#266df0] focus:ring-1 focus:ring-[#266df0] placeholder:text-slate-700"
+              />
+            </div>
+            {customized && (
+              <button type="button" onClick={resetShortcuts} className="select-button text-[12px] shrink-0">
+                Reset all
+              </button>
+            )}
           </div>
-          {customized && (
-            <button type="button" onClick={resetShortcuts} className="select-button text-[12px] shrink-0">
-              Reset all
-            </button>
-          )}
-        </div>
-      </div>
+        }
+      >
+        Click Edit, then press the keys you want.
+      </SettingsHeader>
 
       {groups.map((group) => (
-        <div key={group.title} className="bg-white border border-[#e4e7ec] rounded-xl overflow-hidden shadow-[rgba(28,40,64,0.04)_0px_2px_4px_-1px]">
+        <div key={group.title} className={`${CARD} overflow-hidden`}>
           <div className="px-4 py-2.5 bg-[#fafbfc] border-b border-[#e4e7ec]">
             <span className="text-[12px] font-semibold text-[#1c1d1f]">{group.title}</span>
           </div>
@@ -115,7 +117,7 @@ export function ShortcutsSettings() {
                   <div className="min-w-0">
                     <span className="text-[13px] font-medium text-[#1c1d1f] block truncate">{item.label}</span>
                     {isRecording && (
-                      <span className={`text-[11px] block ${error ? 'text-[#b42318]' : 'text-[#6f7988]'}`}>
+                      <span className={`text-[11px] block ${error ? 'text-[#b42318]' : 'text-slate-600'}`}>
                         {error ?? (draft.length === 0
                           ? 'Press the new keys… (Esc to cancel)'
                           : def?.chord && draft.length < 2
@@ -137,7 +139,7 @@ export function ShortcutsSettings() {
                           Edit
                         </button>
                         {isCustom && (
-                          <button type="button" onClick={() => setShortcut(id, null)} className="text-[12px] text-[#6f7988] hover:text-[#1c1d1f] cursor-pointer">
+                          <button type="button" onClick={() => setShortcut(id, null)} className="text-[12px] text-slate-600 hover:text-[#1c1d1f] cursor-pointer">
                             Reset
                           </button>
                         )}
@@ -153,7 +155,7 @@ export function ShortcutsSettings() {
                         >
                           Save
                         </button>
-                        <button type="button" onClick={() => setRecording(null)} className="text-[12px] text-[#6f7988] hover:text-[#1c1d1f] cursor-pointer">
+                        <button type="button" onClick={() => setRecording(null)} className="text-[12px] text-slate-600 hover:text-[#1c1d1f] cursor-pointer">
                           Cancel
                         </button>
                       </>

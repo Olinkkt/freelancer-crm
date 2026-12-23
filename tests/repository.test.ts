@@ -188,10 +188,13 @@ describe('CRM Database Repository', () => {
         color: 'green',
       })
 
-      const checklist = await repo.setDealChecklist(deal.id, [
-        { id: 'p1', title: 'Logo SVG', status: 'Pending', section: 'podklady' },
-        { id: 'd1', title: 'Homepage', status: 'Pending', section: 'deliverables' },
-      ])
+      const checklist = await repo.updateDeal({
+        id: deal.id,
+        deliverables: [
+          { id: 'p1', title: 'Logo SVG', status: 'Pending', section: 'podklady' },
+          { id: 'd1', title: 'Homepage', status: 'Pending', section: 'deliverables' },
+        ],
+      })
       assert.equal(checklist?.deliverables?.length, 2)
 
       for (const stage of ['Deposit', 'Materials'] as const) {
@@ -199,10 +202,13 @@ describe('CRM Database Repository', () => {
         assert.equal(moved?.stage, stage)
       }
 
-      const ticked = await repo.setDealChecklist(deal.id, [
-        { id: 'p1', title: 'Logo SVG', status: 'Done', section: 'podklady' },
-        { id: 'd1', title: 'Homepage', status: 'Pending', section: 'deliverables' },
-      ])
+      const ticked = await repo.updateDeal({
+        id: deal.id,
+        deliverables: [
+          { id: 'p1', title: 'Logo SVG', status: 'Done', section: 'podklady' },
+          { id: 'd1', title: 'Homepage', status: 'Pending', section: 'deliverables' },
+        ],
+      })
       assert.equal(ticked?.stage, 'Materials')
       assert.equal(ticked?.next, 'Send deposit invoice')
 
@@ -213,8 +219,18 @@ describe('CRM Database Repository', () => {
       assert.equal(stored?.deliverables?.find((i) => i.id === 'p1')?.section, 'podklady')
     })
 
-    it('setDealChecklist returns null for an unknown deal', async () => {
-      assert.equal(await repo.setDealChecklist('nope', []), null)
+    it('updateDeal returns null for an unknown deal', async () => {
+      assert.equal(await repo.updateDeal({ id: 'nope', title: 'X' }), null)
+    })
+
+    it('completing a project ends its leftover next action, other moves keep it', async () => {
+      const deal = await repo.createDeal({
+        title: 'Shop', contactName: 'Jana', value: '', rawAmount: 1, stage: 'Revisions', next: 'Apply revisions', nextDueDate: '2026-11-01', color: 'green',
+      })
+      assert.equal((await repo.moveDealStage(deal.id, 'Handoff'))?.next, 'Apply revisions')
+      const done = await repo.moveDealStage(deal.id, 'Completed')
+      assert.equal(done?.next, '')
+      assert.equal(done?.nextDueDate, undefined)
     })
 
     it('migrates Czech PM stage names to English on init', async () => {

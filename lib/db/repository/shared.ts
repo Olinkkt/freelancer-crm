@@ -1,8 +1,9 @@
 import { Kysely, type Selectable } from 'kysely'
 import { Database } from '../schema'
-import { Deal, DealStage, DeliverableItem, InvoiceMilestone } from '@/lib/crm-types'
+import { Contact, Deal, DealStage, DeliverableItem, InvoiceMilestone } from '@/lib/crm-types'
+import { generateId } from '@/lib/id'
 
-export function safeParseJson<T>(jsonStr: string | null | undefined, fallback: T): T {
+function safeParseJson<T>(jsonStr: string | null | undefined, fallback: T): T {
   if (!jsonStr) return fallback
   try {
     return JSON.parse(jsonStr) as T
@@ -11,9 +12,10 @@ export function safeParseJson<T>(jsonStr: string | null | undefined, fallback: T
   }
 }
 
-export function generateId(prefix: string): string {
-  const rand = Math.random().toString(36).substring(2, 8)
-  return `${prefix}-${Date.now()}-${rand}`
+/** A JSON list column. Damaged entries are left out: one of them must not keep the whole app from loading. */
+export function parseList<T extends object>(json: string | null | undefined): T[] {
+  const list = safeParseJson<unknown>(json, [])
+  return Array.isArray(list) ? list.filter((entry): entry is T => typeof entry === 'object' && entry !== null) : []
 }
 
 export const normalize = (v: string | null | undefined) => (v ? v.trim().toLowerCase() : '')
@@ -25,7 +27,7 @@ export const normalize = (v: string | null | undefined) => (v ? v.trim().toLower
 export async function resolveDealClient(
   executor: Kysely<Database>,
   input: { contactId?: string | null; contactName?: string | null; contactEmail?: string | null },
-): Promise<{ id: string; name: string; email: string }> {
+): Promise<{ id: string; name: string; email: string; isNew?: boolean }> {
   if (input.contactId) {
     const byId = await executor
       .selectFrom('contacts')
@@ -64,7 +66,7 @@ export async function resolveDealClient(
       updated_at: now,
     })
     .execute()
-  return created
+  return { ...created, isNew: true }
 }
 
 export function mapDealRow(r: Selectable<Database['deals']>): Deal {
@@ -87,9 +89,23 @@ export function mapDealRow(r: Selectable<Database['deals']>): Deal {
     notes: r.notes ?? undefined,
     startDate: r.start_date ?? undefined,
     endDate: r.end_date ?? undefined,
-    deliverables: safeParseJson<DeliverableItem[]>(r.deliverables, []),
-    invoices: safeParseJson<InvoiceMilestone[]>(r.invoices, []),
+    deliverables: parseList<DeliverableItem>(r.deliverables),
+    invoices: parseList<InvoiceMilestone>(r.invoices),
     createdAt: r.created_at,
     updatedAt: r.updated_at ?? undefined,
+  }
+}
+
+/** `deals` is the stored counter, which nothing maintains; count the client's deals instead */
+export function mapContactRow(r: Selectable<Database['contacts']>): Contact {
+  return {
+    id: r.id,
+    name: r.name,
+    email: r.email,
+    phone: r.phone ?? undefined,
+    notes: r.notes ?? undefined,
+    deals: r.deals,
+    lastTouch: r.last_touch,
+    color: r.color as Contact['color'],
   }
 }

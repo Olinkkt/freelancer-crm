@@ -84,7 +84,6 @@ export function RowActionMenu({
     }
   }, [isOpen, align, items.length])
 
-  // Click outside and escape key handling
   useEffect(() => {
     if (!isOpen) return
 
@@ -100,20 +99,40 @@ export function RowActionMenu({
       }
     }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false)
-      }
-    }
-
     document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [isOpen])
+
+  const isPlaced = isOpen && menuPosition !== null
+  useEffect(() => {
+    if (isPlaced) menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [isPlaced])
+
+  const close = () => {
+    setIsOpen(false)
+    buttonRef.current?.focus()
+  }
+
+  const handleMenuKey = (e: React.KeyboardEvent) => {
+    // The list behind the menu has shortcuts of its own (j, k, Enter)
+    e.stopPropagation()
+    e.nativeEvent.stopImmediatePropagation()
+    const options = [...menuRef.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const at = options.indexOf(document.activeElement as HTMLElement)
+    const target = {
+      ArrowDown: options[(at + 1) % options.length],
+      ArrowUp: options[(at - 1 + options.length) % options.length],
+      Home: options[0],
+      End: options[options.length - 1],
+    }[e.key]
+    if (target) {
+      e.preventDefault()
+      target.focus()
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault()
+      close()
+    }
+  }
 
   return (
     <div
@@ -160,6 +179,7 @@ export function RowActionMenu({
             }`}
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
+            onKeyDown={handleMenuKey}
           >
             {items.map((item, idx) => {
               const Icon = item.icon
@@ -171,10 +191,11 @@ export function RowActionMenu({
                     role="menuitem"
                     onClick={(e) => {
                       e.stopPropagation()
-                      setIsOpen(false)
+                      // Focus goes back first, so a modal opened here returns it to the row later
+                      close()
                       item.onClick()
                     }}
-                    className={`w-full px-2.5 py-1.5 flex items-center gap-2 rounded-[6px] text-left transition-colors cursor-pointer select-none font-medium ${
+                    className={`w-full px-2.5 py-1.5 flex items-center gap-2 rounded-[6px] text-left transition-colors cursor-pointer select-none font-medium outline-none focus-visible:bg-[#f4f6fa] ${
                       item.destructive
                         ? 'text-[#d93025] hover:bg-[#fff1f1]'
                         : 'text-[#232529] hover:bg-[#f4f6fa]'
@@ -183,7 +204,7 @@ export function RowActionMenu({
                     {Icon && (
                       <Icon
                         size={14}
-                        className={item.destructive ? 'text-[#d93025]' : 'text-[#6f7988]'}
+                        className={item.destructive ? 'text-[#d93025]' : 'text-slate-600'}
                       />
                     )}
                     <span>{item.label}</span>

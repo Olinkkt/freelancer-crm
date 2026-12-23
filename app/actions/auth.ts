@@ -17,6 +17,8 @@ import {
 } from '@/lib/db/repository'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { sanitizeErrorMessage } from '@/lib/errors'
+import { ClaimWorkspaceSchema, UpdateSettingsSchema, parseInput } from '@/lib/validations'
+import type { z } from 'zod'
 import { headers } from 'next/headers'
 import { clientAddress, loginRetryAfter, recordLoginFailure, recordLoginSuccess } from '@/lib/auth/login-throttle'
 
@@ -35,101 +37,77 @@ export async function getAuthStatus(): Promise<{
   authenticated: boolean
   isSetupComplete: boolean
   envAuthRequired: boolean
+  /** Shown on the passcode screen, so it is sent even before signing in */
+  operatorName?: string
+  /** Only once signed in */
   settings?: WorkspaceSettings
 }> {
-  const settings = await getWorkspaceSettings()
-  const isSetupComplete = Boolean(settings && settings.isClaimed)
+  const stored = await getWorkspaceSettings()
   const envAuthRequired = isAuthRequired()
-  // Auth is required if AUTH_SECRET is set OR if the workspace has a passcodeHash set in db
-  const required = envAuthRequired || Boolean(settings?.passcodeHash)
+  // Auth is required if AUTH_SECRET is set OR if the workspace has a passcode
+  const required = envAuthRequired || Boolean(stored?.passcodeHash)
   const authenticated = required ? await checkIsAuthenticated() : true
+
+  let settings: WorkspaceSettings | undefined
+  if (stored && authenticated) {
+    const { passcodeHash: _hash, calendarFeedToken: _token, ...visible } = stored
+    settings = visible
+  }
 
   return {
     required,
     authenticated,
-    isSetupComplete,
+    isSetupComplete: Boolean(stored?.isClaimed),
     envAuthRequired,
-    settings: settings
-      ? {
-          operatorName: settings.operatorName,
-          operatorEmail: settings.operatorEmail,
-          operatorRole: settings.operatorRole,
-          currency: settings.currency,
-          currencySymbol: settings.currencySymbol,
-          locale: settings.locale,
-          isClaimed: settings.isClaimed,
-          updatedAt: settings.updatedAt,
-        }
-      : undefined,
+    operatorName: stored?.operatorName,
+    settings,
   }
 }
 
-export async function claimWorkspaceAction(params: {
-  operatorName: string
-  operatorEmail: string
-  operatorRole?: string
-  currency: string
-  currencySymbol: string
-  locale: string
-  passcode?: string
-  setupToken?: string
-}): Promise<{ success: boolean; settings?: WorkspaceSettings; error?: string }> {
+type SettingsResult = { success: boolean; settings?: WorkspaceSettings; error?: string }
+
+const hashIfGiven = (passcode?: string) => (passcode?.trim() ? hashPasscode(passcode) : undefined)
+
+export async function claimWorkspaceAction(params: z.input<typeof ClaimWorkspaceSchema>): Promise<SettingsResult> {
   try {
     const existing = await getWorkspaceSettings()
-    if (existing && existing.isClaimed) {
+    if (existing?.isClaimed) {
       return { success: false, error: 'Workspace is already claimed.' }
     }
 
-    // Claim protection: If AUTH_SECRET is set, claimant must provide matching setupToken
-    if (isAuthRequired()) {
-      if (!params.setupToken || !matchesAuthSecret(params.setupToken)) {
-        return {
-          success: false,
-          error: 'Unauthorized: Valid setup token (AUTH_SECRET) required to claim this workspace.',
-        }
+    const { passcode, setupToken, ...profile } = parseInput(ClaimWorkspaceSchema, params)
+    // With AUTH_SECRET set, only someone who knows it may claim the workspace
+    if (isAuthRequired() && !matchesAuthSecret(setupToken ?? '')) {
+      return {
+        success: false,
+        error: 'Unauthorized: Valid setup token (AUTH_SECRET) required to claim this workspace.',
       }
     }
 
-    const passcodeHash = params.passcode && params.passcode.trim() ? hashPasscode(params.passcode) : undefined
-    const settings = await claimWorkspace({
-      ...params,
-      passcodeHash,
-    })
-
-    // If passcode was provided, grant immediate session to the claimant
+    const settings = await claimWorkspace({ ...profile, passcodeHash: hashIfGiven(passcode) })
+    // Signs the claimant in; does nothing while the workspace has no gate
     await setOperatorSession()
-
     return { success: true, settings }
-  } catch (err: any) {
+  } catch (err) {
     return { success: false, error: sanitizeErrorMessage(err, 'Failed to claim workspace') }
   }
 }
 
-export async function updateWorkspaceSettingsAction(params: {
-  operatorName?: string
-  operatorEmail?: string
-  operatorRole?: string
-  currency?: string
-  currencySymbol?: string
-  locale?: string
-  newPasscode?: string
-}): Promise<{ success: boolean; settings?: WorkspaceSettings; error?: string }> {
-  const isAuthed = await checkIsAuthenticated()
-  if (!isAuthed) {
+export async function updateWorkspaceSettingsAction(
+  params: z.input<typeof UpdateSettingsSchema>
+): Promise<SettingsResult> {
+  if (!(await checkIsAuthenticated())) {
     return { success: false, error: 'Unauthorized: You must be logged in to update workspace settings.' }
   }
 
   try {
-    const passcodeHash = params.newPasscode && params.newPasscode.trim() ? hashPasscode(params.newPasscode) : undefined
-    const settings = await updateWorkspaceSettings({
-      ...params,
-      passcodeHash,
-    })
-    if (passcodeHash) {
-      await setOperatorSession()
-    }
+    const { newPasscode, ...profile } = parseInput(UpdateSettingsSchema, params)
+    const passcodeHash = hashIfGiven(newPasscode)
+    const settings = await updateWorkspaceSettings({ ...profile, passcodeHash })
+    // Changing the passcode ends every session, this one included
+    if (passcodeHash) await setOperatorSession()
     return { success: true, settings }
-  } catch (err: any) {
+  } catch (err) {
     return { success: false, error: sanitizeErrorMessage(err, 'Failed to update settings') }
   }
 }

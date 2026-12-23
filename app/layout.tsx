@@ -1,6 +1,7 @@
 import { Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { OPERATOR_CONFIG } from '@/lib/config'
 import './globals.css'
 
 const inter = Inter({
@@ -11,36 +12,20 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: process.env.NEXT_PUBLIC_APP_TITLE
-    ? `${process.env.NEXT_PUBLIC_APP_TITLE} — Sales workspace`
-    : 'Freelancer CRM — Solo Operator Workspace',
-  description: 'A focused, keyboard-driven CRM for leads, deals, deliverable milestones, and client invoicing.',
-  generator: 'v0.app',
+  title: OPERATOR_CONFIG.appTitle,
+  description: 'A keyboard-driven CRM for freelancers: clients, deals and the projects that follow.',
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/icon-32x32.png', sizes: '32x32' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
     ],
     apple: '/apple-icon.png',
   },
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
-  ],
+  colorScheme: 'light',
+  themeColor: '#ffffff',
 }
 
 export default function RootLayout({

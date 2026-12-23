@@ -22,7 +22,7 @@ export interface InvoicerClient {
 }
 
 /** The fields the CRM owns on the Invoicer side */
-export interface SyncedFields {
+interface SyncedFields {
   name: string
   email: string
   phone: string

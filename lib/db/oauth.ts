@@ -43,7 +43,7 @@ export interface OAuthClient {
   createdAt: string
 }
 
-export interface TokenPair {
+interface TokenPair {
   accessToken: string
   refreshToken: string
   expiresIn: number

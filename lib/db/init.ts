@@ -1,8 +1,8 @@
 import { sql } from 'kysely'
 import { normalizeDueDate } from '@/lib/due-date'
-import { db } from './client'
+import { db, isPostgres } from './client'
 
-const SCHEMA_VERSION = 18
+const SCHEMA_VERSION = 19
 
 const globalForInit = globalThis as unknown as {
   dbInitPromise?: Promise<void>
@@ -14,14 +14,11 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     return globalForInit.dbInitPromise
   }
 
+  // Set before the work starts: requests that arrive meanwhile wait for this run instead of starting their own
+  globalForInit.dbSchemaVersion = SCHEMA_VERSION
   const initPromise = (async () => {
-    // -1. Enable WAL mode and busy timeout for SQLite/LibSQL to prevent database lock contention
-    try {
-      await sql`PRAGMA journal_mode = WAL;`.execute(db)
-      await sql`PRAGMA busy_timeout = 5000;`.execute(db)
-    } catch {
-      // Ignore for PostgreSQL or environments where PRAGMA is unsupported
-    }
+    // WAL: reads don't wait for writes. Some network drives can't do it; the app works without.
+    if (!isPostgres) await sql`PRAGMA journal_mode = WAL;`.execute(db).catch(() => {})
 
     // Migration (v5): companies table removed. Company is a plain name on deals/contacts.
     await sql`DROP TABLE IF EXISTS companies;`.execute(db)
@@ -236,6 +233,11 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     // Migration (v14): activities removed; next action + one note per deal are the whole model
     await sql`DROP TABLE IF EXISTS activities;`.execute(db)
 
+    // v19: amounts keep their cents (SQLite already stores them in an INTEGER column),
+    // and an Idempotency-Key remembers which request it was used for
+    if (isPostgres) await sql`ALTER TABLE deals ALTER COLUMN raw_amount TYPE DOUBLE PRECISION;`.execute(db)
+    await addColumnIfMissing('api_audit_log', 'request_hash', 'TEXT')
+
     // Helpful query indexes for fast lookups
     try {
       await sql`CREATE INDEX IF NOT EXISTS idx_deals_stage ON deals(stage);`.execute(db)
@@ -250,15 +252,11 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     }
   })()
 
-  globalForInit.dbInitPromise = initPromise
-    .then(() => {
-      globalForInit.dbSchemaVersion = SCHEMA_VERSION
-    })
-    .catch((err) => {
-      globalForInit.dbInitPromise = undefined
-      globalForInit.dbSchemaVersion = undefined
-      throw err
-    })
+  globalForInit.dbInitPromise = initPromise.catch((err) => {
+    globalForInit.dbInitPromise = undefined
+    globalForInit.dbSchemaVersion = undefined
+    throw err
+  })
 
   return globalForInit.dbInitPromise
 }

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { ProjectsOverview } from '@/components/home/projects-overview'
 import { TodayList } from '@/components/home/today-list'
-import { getFormattedToday } from '@/lib/date-utils'
+import { getDynamicGreeting, getFormattedToday } from '@/lib/date-utils'
 import { Deal, FollowUpItem, OPEN_DEAL_STAGES } from '@/lib/crm-types'
 import { buildProjects } from '@/lib/home/projects'
 import { buildToday, buildUpcoming } from '@/lib/home/today'
@@ -9,10 +9,9 @@ import { buildToday, buildUpcoming } from '@/lib/home/today'
 type TodayProps = ComponentProps<typeof TodayList>
 
 interface Props {
-  greeting: string
+  operatorName: string
   deals: Deal[]
   followUps: FollowUpItem[]
-  completedFollowUps: Parameters<typeof buildToday>[2]
   onOpenDeal: TodayProps['onOpenDeal']
   onToggleFollowUp: TodayProps['onToggleFollowUp']
   onEditFollowUp: TodayProps['onEditFollowUp']
@@ -22,10 +21,9 @@ interface Props {
 }
 
 export function HomeView({
-  greeting,
+  operatorName,
   deals,
   followUps,
-  completedFollowUps,
   onOpenDeal,
   onToggleFollowUp,
   onEditFollowUp,
@@ -36,13 +34,13 @@ export function HomeView({
   return (
     <>
       <section className="home-heading">
-        <h1 suppressHydrationWarning>{greeting}</h1>
-        <p className="eyebrow" suppressHydrationWarning>{getFormattedToday()}</p>
+        <h1>{getDynamicGreeting(operatorName.trim().split(' ')[0])}</h1>
+        <p className="eyebrow">{getFormattedToday()}</p>
       </section>
 
       <div className="home-grid">
         <TodayList
-          groups={buildToday(deals, followUps, completedFollowUps)}
+          groups={buildToday(deals, followUps)}
           onOpenDeal={onOpenDeal}
           onToggleFollowUp={onToggleFollowUp}
           onEditFollowUp={onEditFollowUp}

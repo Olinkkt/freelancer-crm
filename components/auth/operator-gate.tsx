@@ -1,8 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Loader2 } from 'lucide-react'
 import { loginOperator } from '@/app/actions/auth'
+import { FormError, INPUT } from '@/components/ui/form'
+import { errorMessage } from '@/lib/action-result'
 import { OPERATOR_CONFIG } from '@/lib/config'
 
 interface OperatorGateProps {
@@ -15,7 +17,7 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!passcode.trim() || loading) return
 
@@ -29,8 +31,8 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
       } else {
         setError(res.error || 'Incorrect passcode')
       }
-    } catch (err: any) {
-      setError(err?.message || 'Authentication error')
+    } catch (err) {
+      setError(errorMessage(err, 'Authentication error'))
     } finally {
       setLoading(false)
     }
@@ -44,7 +46,7 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
           <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-[#1c1d1f]">
             {operatorName || OPERATOR_CONFIG.name}
           </h1>
-          <p className="text-[13px] text-[#6f7988] mt-1">{OPERATOR_CONFIG.appTitle}</p>
+          <p className="text-[13px] text-slate-600 mt-1">{OPERATOR_CONFIG.appTitle}</p>
         </div>
 
         <form
@@ -68,16 +70,13 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
               }}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? 'passcode-error' : undefined}
-              className="w-full h-10 px-3 bg-white border border-[#e4e7ec] rounded-[10px] text-base sm:text-[13px] text-[#1c1d1f] focus:outline-none focus:border-[#266df0] focus:ring-2 focus:ring-[#266df0]/15 transition-[border-color,box-shadow]"
+              className={INPUT}
             />
           </div>
 
-          {error && (
-            <div id="passcode-error" role="alert" className="flex items-center gap-2 p-2 rounded-lg bg-[#fdeceb] text-[#d92d20] text-xs">
-              <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+          <div id="passcode-error">
+            <FormError>{error}</FormError>
+          </div>
 
           <button
             type="submit"
@@ -90,9 +89,7 @@ export function OperatorGate({ onAuthenticated, operatorName }: OperatorGateProp
                 <span>Unlocking</span>
               </>
             ) : (
-              <>
-                <span>Unlock</span>
-              </>
+              <span>Unlock</span>
             )}
           </button>
         </form>

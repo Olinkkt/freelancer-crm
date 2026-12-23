@@ -76,8 +76,7 @@ export const getToday = defineOperation({
   async handler() {
     const { deals, followUps } = await repo.getWorkspaceData()
     const now = new Date()
-    const completed = followUps.filter((f) => f.completed).map((f) => f.id)
-    const groups = buildToday(deals, followUps, completed, now)
+    const groups = buildToday(deals, followUps, now)
     const upcoming = buildUpcoming(deals, now).slice(0, 10)
     return {
       date: normalizeDueDate('today', now)!,
@@ -265,7 +264,3 @@ export const listFollowUps = defineOperation({
     return { items: completed === undefined ? followUps : followUps.filter((f) => !!f.completed === completed) }
   },
 })
-
-// -------------------------------------------------------------
-// Deal writes
-// -------------------------------------------------------------

@@ -34,7 +34,7 @@ export function ProjectsOverview({ rows, onOpenDeal, onAddDeal }: ProjectsOvervi
       {rows.length === 0 && (
         <div className="home-empty">
           <p className="text-[13px] font-semibold text-[#1c1d1f] mb-1">No active projects</p>
-          <p className="text-[11px] text-[#8f99a8] mb-3">A deal appears here once the contract is signed.</p>
+          <p className="text-[11px] text-slate-700 mb-3">A deal appears here once the contract is signed.</p>
           {onAddDeal && (
             <button type="button" className="text-button mx-auto" onClick={onAddDeal}>
               + New deal

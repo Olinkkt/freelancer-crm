@@ -1,6 +1,7 @@
 import { sql } from 'kysely'
 import { normalizeDueDate } from '@/lib/due-date'
 import { db, isPostgres } from './client'
+import { snapshotDatabase } from './sqlite-snapshot'
 
 const SCHEMA_VERSION = 19
 
@@ -19,6 +20,10 @@ export async function ensureDbInitialized(force = false): Promise<void> {
   const initPromise = (async () => {
     // WAL: reads don't wait for writes. Some network drives can't do it; the app works without.
     if (!isPostgres) await sql`PRAGMA journal_mode = WAL;`.execute(db).catch(() => {})
+
+    // The steps below drop and rewrite things, so an older database is copied first
+    const updating = !isPostgres && (await storedSchemaVersion()) < SCHEMA_VERSION
+    if (updating && (await columnExists('deals', 'id'))) await snapshotDatabase('before-update')
 
     // Migration (v5): companies table removed. Company is a plain name on deals/contacts.
     await sql`DROP TABLE IF EXISTS companies;`.execute(db)
@@ -250,6 +255,9 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     } catch {
       // Ignore index creation errors if dialect differs
     }
+
+    // Last, so an update that failed half-way counts as not done
+    if (updating) await sql`PRAGMA user_version = ${sql.raw(String(SCHEMA_VERSION))};`.execute(db)
   })()
 
   globalForInit.dbInitPromise = initPromise.catch((err) => {
@@ -259,6 +267,12 @@ export async function ensureDbInitialized(force = false): Promise<void> {
   })
 
   return globalForInit.dbInitPromise
+}
+
+/** The schema version this SQLite file was last updated to; 0 for a new file and for one from before this was stored */
+async function storedSchemaVersion(): Promise<number> {
+  const { rows } = await sql<{ user_version: number }>`PRAGMA user_version`.execute(db)
+  return Number(rows[0]?.user_version) || 0
 }
 
 async function columnExists(table: string, column: string): Promise<boolean> {

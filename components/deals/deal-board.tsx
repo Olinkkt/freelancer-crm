@@ -88,7 +88,7 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                   <button
                     type="button"
                     className={`board-check ${col.id === 'done' ? 'on' : ''}`}
-                    aria-label={col.id === 'done' ? 'Mark as to do' : 'Mark as done'}
+                    aria-label={`Mark "${card.title}" as ${col.id === 'done' ? 'to do' : 'done'}`}
                     onClick={(e) => {
                       e.stopPropagation()
                       moveCard(card.id, col.id === 'done' ? 'todo' : 'done')
@@ -113,7 +113,7 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                   <button
                     type="button"
                     className="board-remove"
-                    aria-label="Delete card"
+                    aria-label={`Delete "${card.title}"`}
                     onClick={(e) => {
                       e.stopPropagation()
                       if (window.confirm(`Delete "${card.title}"?`)) onChange({ type: 'delete', id: card.id })
@@ -139,6 +139,7 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                 <textarea
                   rows={2}
                   value={draft}
+                  aria-label={`New card in ${col.label}`}
                   placeholder="Enter a title for this card"
                   maxLength={200}
                   onChange={(e) => setDraft(e.target.value)}

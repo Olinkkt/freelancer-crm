@@ -7,6 +7,7 @@ import { Deal, DealStage, DEAL_STAGES, DEAL_STAGE_HINTS, OPEN_DEAL_STAGES, PM_ST
 import { RowActionMenu } from '@/components/ui/row-action-menu'
 import { formatDealValue } from '@/lib/config'
 import { matchesSearch } from '@/lib/search'
+import { onTabListKeyDown } from '@/lib/tab-keys'
 
 interface DealListProps {
   deals: Deal[]
@@ -88,12 +89,12 @@ export function DealList({
         <div className="company-tools">
           <label className="search-field">
             <Search size={15} />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search deals" />
+            <input aria-label="Search deals" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search deals" />
           </label>
         </div>
       </div>
 
-      <div className="tabs deals-stage-filter" role="tablist" aria-label="Filter by stage">
+      <div className="tabs deals-stage-filter" role="tablist" aria-label="Filter by stage" onKeyDown={onTabListKeyDown}>
         {indicator && (
           <span
             className="tab-indicator"
@@ -110,6 +111,8 @@ export function DealList({
             type="button"
             role="tab"
             aria-selected={stageFilter === f.key}
+            aria-controls="deals-panel"
+            tabIndex={stageFilter === f.key ? 0 : -1}
             className={stageFilter === f.key ? 'tab-active' : ''}
             onClick={() => setStageFilter(f.key)}
             title={FILTER_HINTS[f.key]}
@@ -119,7 +122,7 @@ export function DealList({
         ))}
       </div>
 
-      <div className="deals-list">
+      <div className="deals-list" id="deals-panel" role="tabpanel" aria-label={`Deals: ${filters.find((f) => f.key === stageFilter)?.label}`}>
         <div className="deals-list-head">
           <span>Deal</span>
           <span>Stage</span>
@@ -178,34 +181,15 @@ function DealRow({ deal, settings, onOpenDeal, onMoveDealStage, onDeleteDeal, on
   const action = nextActionLabel(deal)
 
   return (
-    <div
-      className="deals-list-row"
-      data-nav-row
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${deal.title}`}
-      onClick={() => onOpenDeal(deal)}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onOpenDeal(deal)
-        }
-      }}
-    >
-      <div className="deal-title min-w-0">
+    // The whole row takes a mouse click; for the keyboard and screen readers the button in it opens the deal
+    <div className="deals-list-row" onClick={() => onOpenDeal(deal)}>
+      <button type="button" className="deal-title row-open" data-nav-row aria-label={`Open ${deal.title}`}>
         <span className={`deal-avatar shrink-0 ${deal.color}`}>{deal.contactName.charAt(0)}</span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <strong className="truncate block" title={deal.title}>
-              {deal.title}
-            </strong>
-          </div>
-          <span className="truncate block" title={deal.contactName}>
-            {deal.contactName}
-          </span>
-        </div>
-      </div>
+        <span className="row-open-text">
+          <strong title={deal.title}>{deal.title}</strong>
+          <small title={deal.contactName}>{deal.contactName}</small>
+        </span>
+      </button>
 
       <span className="font-medium text-[#1c1d1f]">{deal.stage}</span>
 
@@ -233,7 +217,7 @@ function DealRow({ deal, settings, onOpenDeal, onMoveDealStage, onDeleteDeal, on
         )}
       </div>
 
-      <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
         <RowActionMenu
           triggerLabel={`Options for ${deal.title}`}
           items={[

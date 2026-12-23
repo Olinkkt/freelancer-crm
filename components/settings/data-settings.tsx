@@ -18,7 +18,8 @@ interface DataSettingsProps {
   onRestored: () => Promise<void>
 }
 
-async function restoreBackup(file: File): Promise<void> {
+/** Resolves to the name of the copy made of the replaced data; null on PostgreSQL */
+async function restoreBackup(file: File): Promise<string | null> {
   let backup: unknown
   try {
     backup = JSON.parse(await file.text())
@@ -32,6 +33,7 @@ async function restoreBackup(file: File): Promise<void> {
   })
   const result = await res.json().catch(() => null)
   if (!res.ok || !result?.success) throw new Error(result?.error || 'Failed to restore workspace')
+  return result.previousCopy ?? null
 }
 
 export function DataSettings({ currency, deals, contacts, followUps, addToast, onRestored }: DataSettingsProps) {
@@ -55,9 +57,9 @@ export function DataSettings({ currency, deals, contacts, followUps, addToast, o
     try {
       if (!window.confirm('Restoring replaces everything in this workspace with the backup. Continue?')) return
       setRestoring(true)
-      await restoreBackup(file)
+      const previousCopy = await restoreBackup(file)
       await onRestored()
-      addToast('Workspace restored')
+      addToast(previousCopy ? `Workspace restored. The data it replaced is in backups/${previousCopy}` : 'Workspace restored')
     } catch (err) {
       addToast(errorMessage(err, 'Failed to restore workspace'), undefined, 'warning')
     } finally {

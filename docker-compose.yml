@@ -6,7 +6,8 @@ services:
     container_name: freelancer-crm
     restart: unless-stopped
     ports:
-      - '3000:3000'
+      # Only this computer can connect. For your home network set CRM_BIND=0.0.0.0, and a passcode.
+      - '${CRM_BIND:-127.0.0.1}:3000:3000'
     environment:
       - NODE_ENV=production
       - PORT=3000

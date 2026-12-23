@@ -72,7 +72,14 @@ export function TaskModal({ card, onClose, onEdit, onMove }: TaskModalProps) {
           </select>
         </label>
 
-        <p className="task-desc-head">Description</p>
+        <div className="task-desc-head">
+          Description
+          {draft === null && description.trim() && (
+            <button type="button" className="task-edit-btn" aria-label="Edit description" onClick={startEditing}>
+              Edit
+            </button>
+          )}
+        </div>
 
         {draft !== null ? (
           <div className="task-desc-edit">
@@ -102,18 +109,11 @@ export function TaskModal({ card, onClose, onEdit, onMove }: TaskModalProps) {
             </div>
           </div>
         ) : description.trim() ? (
+          // A click is a shortcut for the Edit button; it holds links and checkboxes, so it can't be a button itself
           <div
             className="notes-md task-desc-view"
-            role="button"
-            tabIndex={0}
             title="Click to edit"
             onClick={(e) => !(e.target as HTMLElement).closest('a, input') && startEditing()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.target === e.currentTarget) {
-                e.preventDefault()
-                startEditing()
-              }
-            }}
           >
             <Markdown source={description} onChange={(next) => onEdit({ description: next })} />
           </div>

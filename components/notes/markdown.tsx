@@ -12,18 +12,25 @@ export function toggleTaskLine(source: string, line: number): string {
 
 interface HastNode {
   type: string
+  value?: string
   tagName?: string
   properties?: Record<string, unknown>
   position?: { start: { line: number } }
   children?: HastNode[]
 }
 
-/** Task checkboxes come without a source position, so note the line of the list item they sit in */
+/** The text of a list item without the lists nested in it */
+const itemText = (node: HastNode): string =>
+  node.value ?? (node.children ?? []).filter((c) => c.tagName !== 'ul' && c.tagName !== 'ol').map(itemText).join('')
+
+/** Task checkboxes come without a source position or a name, so note the line and text of the list item they sit in */
 function rehypeTaskLines() {
-  const walk = (node: HastNode, line?: number) => {
-    if (node.tagName === 'li') line = node.position?.start.line
-    if (node.tagName === 'input' && line) node.properties = { ...node.properties, dataLine: line }
-    node.children?.forEach((child) => walk(child, line))
+  const walk = (node: HastNode, item?: HastNode) => {
+    if (node.tagName === 'li') item = node
+    if (node.tagName === 'input' && item) {
+      node.properties = { ...node.properties, dataLine: item.position?.start.line, dataLabel: itemText(item).trim() }
+    }
+    node.children?.forEach((child) => walk(child, item))
   }
   return (tree: HastNode) => walk(tree)
 }
@@ -41,6 +48,7 @@ export function Markdown({ source, onChange }: { source: string; onChange?: (nex
           return (
             <input
               type="checkbox"
+              aria-label={String(node?.properties.dataLabel || 'Task')}
               checked={!!checked}
               disabled={!onChange || !line}
               onChange={() => onChange?.(toggleTaskLine(source, line))}

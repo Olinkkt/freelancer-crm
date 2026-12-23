@@ -2,6 +2,7 @@
 
 import { useShortcuts } from '@/lib/use-shortcuts'
 import { matches } from '@/lib/shortcuts'
+import { onTabListKeyDown } from '@/lib/tab-keys'
 import { useEffect, useRef, useState } from 'react'
 import { Markdown } from '@/components/notes/markdown'
 
@@ -30,13 +31,14 @@ export function NotesEditor({ notes = '', onChangeNotes }: NotesEditorProps) {
         }
       }}
     >
-      <div className="flex items-center gap-1 mb-2 text-[11px]" role="tablist">
+      <div className="flex items-center gap-1 mb-2 text-[11px]" role="tablist" aria-label="Notes view" onKeyDown={onTabListKeyDown}>
         {(['preview', 'write'] as const).map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
             aria-selected={mode === m}
+            tabIndex={mode === m ? 0 : -1}
             onClick={() => setMode(m)}
             className={`px-2.5 py-1 rounded-[6px] font-medium capitalize cursor-pointer ${
               mode === m ? 'bg-[#edf0f3] text-[#1c1d1f]' : 'text-slate-700 hover:text-[#1c1d1f]'
@@ -51,6 +53,7 @@ export function NotesEditor({ notes = '', onChangeNotes }: NotesEditorProps) {
       {mode === 'write' ? (
         <textarea
           ref={areaRef}
+          aria-label="Notes"
           value={notes}
           onChange={(e) => onChangeNotes(e.target.value)}
           placeholder={'Write your notes…\n\n# Heading   - list   - [ ] task   **bold**'}

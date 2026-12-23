@@ -75,7 +75,7 @@ export function ClientsView({
           <div className="company-tools">
             <label className="search-field">
               <Search size={15} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search clients" />
+              <input aria-label="Search clients" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search clients" />
             </label>
           </div>
         </div>
@@ -128,27 +128,14 @@ function ClientRow({
   onDeleteClient,
 }: RowActions & { client: Contact; work: Deal[] }) {
   return (
-    <div
-      className="deals-list-row"
-      data-nav-row
-      role="button"
-      tabIndex={0}
-      aria-label={`View ${client.name}`}
-      onClick={() => onPreviewClient(client)}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onPreviewClient(client)
-        }
-      }}
-    >
-      <div className="company-name min-w-0">
+    // The whole row takes a mouse click; for the keyboard and screen readers the button in it opens the client
+    <div className="deals-list-row" onClick={() => onPreviewClient(client)}>
+      <button type="button" className="company-name row-open" data-nav-row aria-label={`View ${client.name}`}>
         <span className={`company-avatar shrink-0 ${client.color}`}>{client.name.charAt(0)}</span>
         <strong className="truncate block" title={client.name}>
           {client.name}
         </strong>
-      </div>
+      </button>
       <div className="company-contact">
         {client.phone ? (
           <a href={`tel:${client.phone}`} onClick={(e) => e.stopPropagation()} className="cell-num hover:underline">
@@ -182,7 +169,7 @@ function ClientRow({
           NONE
         )}
       </div>
-      <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
         <RowActionMenu
           triggerLabel={`More options for ${client.name}`}
           items={[

@@ -7,6 +7,7 @@ import { InvoicerSettings } from '@/components/settings/invoicer-settings'
 import { ProfileSettings } from '@/components/settings/profile-settings'
 import { ShortcutsSettings } from '@/components/settings/shortcuts-settings'
 import { Contact, Deal, FollowUpItem, WorkspaceSettings } from '@/lib/crm-types'
+import { onTabListKeyDown } from '@/lib/tab-keys'
 import type { AddToast } from '@/lib/use-toasts'
 
 const TABS = ['Profile', 'Shortcuts', 'Data', 'API', 'Invoicer'] as const
@@ -46,13 +47,15 @@ export function SettingsView({
         <h1>Settings</h1>
       </section>
 
-      <div className="tabs mb-8" role="tablist" aria-label="Settings">
+      <div className="tabs mb-8" role="tablist" aria-label="Settings" onKeyDown={onTabListKeyDown}>
         {TABS.map((name) => (
           <button
             key={name}
             type="button"
             role="tab"
             aria-selected={tab === name}
+            aria-controls="settings-panel"
+            tabIndex={tab === name ? 0 : -1}
             className={tab === name ? 'tab-active' : ''}
             onClick={() => setTab(name)}
           >
@@ -61,28 +64,30 @@ export function SettingsView({
         ))}
       </div>
 
-      {tab === 'Profile' && (
-        <ProfileSettings
-          settings={settings}
-          authRequired={authRequired}
-          onLock={onLock}
-          onEditProfile={onEditProfile}
-          onShowCalendarFeed={onShowCalendarFeed}
-        />
-      )}
-      {tab === 'Shortcuts' && <ShortcutsSettings />}
-      {tab === 'Data' && (
-        <DataSettings
-          currency={settings.currency}
-          deals={deals}
-          contacts={contacts}
-          followUps={followUps}
-          addToast={addToast}
-          onRestored={onRestored}
-        />
-      )}
-      {tab === 'API' && <ApiTokensSettings />}
-      {tab === 'Invoicer' && <InvoicerSettings />}
+      <div id="settings-panel" role="tabpanel" aria-label={tab}>
+        {tab === 'Profile' && (
+          <ProfileSettings
+            settings={settings}
+            authRequired={authRequired}
+            onLock={onLock}
+            onEditProfile={onEditProfile}
+            onShowCalendarFeed={onShowCalendarFeed}
+          />
+        )}
+        {tab === 'Shortcuts' && <ShortcutsSettings />}
+        {tab === 'Data' && (
+          <DataSettings
+            currency={settings.currency}
+            deals={deals}
+            contacts={contacts}
+            followUps={followUps}
+            addToast={addToast}
+            onRestored={onRestored}
+          />
+        )}
+        {tab === 'API' && <ApiTokensSettings />}
+        {tab === 'Invoicer' && <InvoicerSettings />}
+      </div>
     </>
   )
 }

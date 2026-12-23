@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Changed, check your setup:** `docker compose` now accepts connections only from the same computer. To open the CRM from other devices at home, set `CRM_BIND=0.0.0.0` and a passcode. Coolify and other proxies that use the Dockerfile are not affected.
+- Data: before an update changes the SQLite database, and before a backup is restored, the CRM saves a copy in `data/backups` (the newest five of each). If the copy can't be made, nothing is changed.
+- Fix: two API requests with the same `Idempotency-Key` at the same moment no longer both run.
+- Security: a Content-Security-Policy stops injected content from loading scripts or sending client data elsewhere. The API reference loads its script only if it matches a known hash.
+- Security: updated indirect dependencies with known vulnerabilities.
+- Security: `DATABASE_SSL=verify` also checks the PostgreSQL server's certificate. `true` still accepts any.
+- Accessibility: rows in Deals and Clients no longer have buttons inside a button, tabs work with the arrow keys, and checkboxes in notes, cards and search fields have names.
+- Internal: tests run on PostgreSQL in CI, and browser tests cover clients, backups, keyboard use and the security policy.
 - Internal: browser tests cover setup, deals, stages, notes and invoices, and run in CI.
 - Fix: when a save fails, the message says why ("Deal not found") instead of "Minified React error".
 - Fix: moving, editing or ticking something that was deleted elsewhere is undone and reported. It used to look saved.

@@ -322,6 +322,25 @@ describe('API v1', () => {
       assert.equal((await call('GET', '/deals/%E0%A4%A')).status, 404)
     })
 
+    it('a retry that overlaps the first call does not run twice', async () => {
+      const body = { title: 'Once', contactName: 'Jana', waiting: true }
+      const headers = { 'Idempotency-Key': 'overlap-1' }
+      const calls = await Promise.all(Array.from({ length: 4 }, () => call('POST', '/deals', { body, headers })))
+      assert.equal(new Set(calls.map((r) => r.body.id)).size, 1)
+      assert.equal(calls.filter((r) => r.headers.get('idempotent-replayed') === 'true').length, 3)
+      assert.equal((await db.selectFrom('deals').select('id').execute()).length, 1)
+    })
+
+    it('a call that failed does not block the next one with the same key', async () => {
+      const headers = { 'Idempotency-Key': 'fails-first' }
+      const [bad, good] = await Promise.all([
+        call('POST', '/deals', { body: { title: '' }, headers }),
+        call('POST', '/deals', { body: { title: 'Fine', contactName: 'Jana', waiting: true }, headers }),
+      ])
+      assert.equal(bad.status, 400)
+      assert.equal(good.status, 201)
+    })
+
     it('replays an idempotent retry once', async () => {
       const body = { title: 'Once', contactName: 'Jana', waiting: true }
       const headers = { 'Idempotency-Key': 'abc-123' }

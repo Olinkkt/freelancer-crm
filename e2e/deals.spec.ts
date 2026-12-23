@@ -1,45 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { createDeal, expect, reloadWhenSaved, test } from './helpers'
 
 // Each test makes its own deal, so they don't depend on each other
-
-let errors: string[] = []
-
-test.beforeEach(({ page }) => {
-  errors = []
-  page.on('pageerror', (err) => errors.push(err.message))
-  page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()))
-})
-
-test.afterEach(() => {
-  expect(errors, 'errors in the browser').toEqual([])
-})
-
-/** Adds a deal with the N shortcut and leaves the page on its detail */
-async function createDeal(page: Page, title: string) {
-  await page.goto('/#/deals')
-  await expect(page.getByRole('heading', { name: 'Deals', level: 1 })).toBeVisible()
-  await page.keyboard.press('n')
-
-  const dialog = page.getByRole('dialog', { name: 'New deal' })
-  await dialog.getByLabel('Title').fill(title)
-  await dialog.getByRole('combobox', { name: 'Client' }).fill(`${title} client`)
-  await dialog.getByLabel(/^Value/).fill('25k')
-  await dialog.getByRole('button', { name: 'Add deal' }).click()
-  await expect(dialog).toBeHidden()
-
-  await page.goto('/#/deals')
-  await page.getByRole('button', { name: `Open ${title}` }).click()
-  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
-}
-
-/**
- * Changes show before the server confirms them, so a test reloads only after the
- * requests it started are done.
- */
-async function reloadWhenSaved(page: Page) {
-  await page.waitForLoadState('networkidle')
-  await page.reload()
-}
 
 test('a new deal is saved with its client and value', async ({ page }) => {
   await createDeal(page, 'Bakery website')

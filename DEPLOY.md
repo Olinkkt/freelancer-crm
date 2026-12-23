@@ -143,6 +143,14 @@ If you prefer not running a separate database container:
    ```
 4. All database files in `/app/data` will persist across container rebuilds and updates.
 
+The CRM copies the database to `/app/data/backups` before an update changes it and before a backup is restored, and keeps the newest five of each. They sit on the same disk, so they don't replace a backup kept elsewhere (Settings → Data, or `GET /api/backup`).
+
+To go back to a copy:
+1. Stop the app.
+2. Delete `crm.db-wal` and `crm.db-shm`, if they exist.
+3. Replace `crm.db` with the copy.
+4. Start the app, on the older version if you are undoing an update.
+
 ---
 
 ## 5. Security & Single-Operator Protection
@@ -185,7 +193,7 @@ Basic Auth in front of the app also blocks the calendar feed, the REST API and M
 - If your proxy rewrites the host, make sure it forwards `X-Forwarded-Host` and `X-Forwarded-Proto` so the feed URL shown in Settings is correct.
 
 ### Rollbacks
-- Coolify keeps previous image versions. If an update introduces an unexpected issue, click **Deployments** -> select the last successful deployment -> click **Rollback**.
+- Coolify keeps previous image versions. If an update introduces an unexpected issue, click **Deployments** -> select the last successful deployment -> click **Rollback**. If the update changed the database, also put back its copy from before the update (see Option B in Database Setup).
 
 ---
 

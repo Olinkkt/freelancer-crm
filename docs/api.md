@@ -21,7 +21,7 @@ curl -H "Authorization: Bearer $TOKEN" $CRM/today
 - Revoking a token in Settings stops it at once.
 - The passcode and `AUTH_SECRET` are never accepted as API credentials, anywhere.
 - Without a token, only the app's own pages and local scripts are accepted (and only if no passcode is set, or with a session). Browser requests from other origins need a token.
-- Backups: `GET /api/backup` with a read token downloads the whole workspace as JSON; `POST /api/backup` with a write token restores one.
+- Backups: `GET /api/backup` with a read token downloads the whole workspace as JSON; `POST /api/backup` with a write token restores one. On SQLite the replaced data is copied first; `previousCopy` in the response is the file name in `data/backups`.
 - In the browser, the operator session cookie also works (that's how the docs "Try it" button works when you're logged in).
 
 ## Conventions

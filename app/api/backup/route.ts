@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { authenticateApi, requireScope } from '@/lib/api/auth'
 import { errorResponse } from '@/lib/api/rest'
@@ -53,8 +54,14 @@ export async function POST(req: Request) {
         { status: 400 }
       )
     }
-    const restored = await repo.restoreWorkspaceData(parsed.data as Parameters<typeof repo.restoreWorkspaceData>[0])
-    return NextResponse.json({ success: true, restored, message: 'Workspace restored successfully' })
+    const { previousCopy, ...restored } = await repo.restoreWorkspaceData(parsed.data as Parameters<typeof repo.restoreWorkspaceData>[0])
+    return NextResponse.json({
+      success: true,
+      restored,
+      // Only the name: where the server keeps its files is nobody's business
+      previousCopy: previousCopy && path.basename(previousCopy),
+      message: 'Workspace restored successfully',
+    })
   } catch (err) {
     return NextResponse.json({ error: sanitizeErrorMessage(err, 'Failed to restore workspace backup') }, { status: 500 })
   }

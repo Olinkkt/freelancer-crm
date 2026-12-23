@@ -41,6 +41,8 @@ pnpm install
 pnpm dev
 ```
 
+The Docker setup accepts connections only from this computer. To use the CRM from other devices on your network, set a passcode and start it with `CRM_BIND=0.0.0.0`.
+
 Open <http://localhost:3000>. A short setup wizard asks for your name, email, currency and a passcode. Data is stored in `data/crm.db` (Docker: the `crm_data` volume).
 
 ## Features
@@ -110,7 +112,8 @@ Set variables in `.env.local` (see [`.env.example`](./.env.example)) or in `dock
 | `OAUTH_REDIRECT_URIS` | Claude callbacks | Extra allowed OAuth redirect URIs, comma-separated |
 | `OAUTH_ALLOW_LOOPBACK` | `false` | Allow loopback OAuth redirects (Claude Code, MCP Inspector) |
 | `API_RATE_LIMIT_PER_MINUTE` | `120` | Rate limit for `/api/v1` |
-| `DATABASE_SSL` | `false` | Set `true` for PostgreSQL over SSL |
+| `DATABASE_SSL` | `false` | PostgreSQL over SSL: `verify` checks the server's certificate, `true` accepts any |
+| `CRM_BIND` | `127.0.0.1` | Docker Compose only: the address to listen on. `0.0.0.0` opens it to your network |
 
 Branding variables (`NEXT_PUBLIC_APP_TITLE`, `NEXT_PUBLIC_OPERATOR_*`, `NEXT_PUBLIC_DEFAULT_CURRENCY`, `NEXT_PUBLIC_CURRENCY_SYMBOL`, `NEXT_PUBLIC_LOCALE`) are listed in `.env.example`.
 

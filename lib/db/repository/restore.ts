@@ -1,5 +1,6 @@
 import { db } from '../client'
 import { ensureDbInitialized } from '../init'
+import { snapshotDatabase } from '../sqlite-snapshot'
 import { Deal, Contact, FollowUpItem, WorkspaceSettings } from '@/lib/crm-types'
 import { resolveDealClient } from './shared'
 import { claimWorkspace, getWorkspaceSettings, updateWorkspaceSettings } from './settings'
@@ -18,6 +19,8 @@ export async function restoreWorkspaceData(snapshot: {
   dealsCount: number
   contactsCount: number
   followUpsCount: number
+  /** Path of the copy of what was replaced; null on PostgreSQL */
+  previousCopy: string | null
 }> {
   await ensureDbInitialized()
 
@@ -27,6 +30,9 @@ export async function restoreWorkspaceData(snapshot: {
   if (totalItems === 0) {
     throw new Error('Cannot restore an empty backup: snapshot contains no data.')
   }
+
+  // The wrong file is easy to pick: what is replaced stays recoverable
+  const previousCopy = await snapshotDatabase('before-restore')
 
   const now = new Date().toISOString()
 
@@ -123,7 +129,7 @@ export async function restoreWorkspaceData(snapshot: {
   // deadlock the only connection.
   if (snapshot.settings) await restoreSettings(snapshot.settings)
 
-  return result
+  return { ...result, previousCopy }
 }
 
 /** Restoring onto a new install also claims it, but only under a name the backup really has */

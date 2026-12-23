@@ -16,19 +16,39 @@ interface RunResult {
   replayed: boolean
 }
 
+/** Calls that carry an Idempotency-Key and are running now (one server process, so memory is enough) */
+const globalForRuns = globalThis as unknown as { idempotentRuns?: Map<string, Promise<unknown>> }
+const running = (globalForRuns.idempotentRuns ??= new Map())
+
+/** Same key: one after another, so a retry that overlaps the first call finds its stored response */
+async function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const turn = (running.get(key) ?? Promise.resolve()).then(work, work)
+  running.set(key, turn)
+  try {
+    return await turn
+  } finally {
+    if (running.get(key) === turn) running.delete(key)
+  }
+}
+
 /**
  * Runs one operation: scope check, input validation, idempotent replay,
  * dry run, and audit rows for every write. REST and MCP both go through here.
  */
 export async function runOperation(op: Operation, rawInput: unknown, opts: RunOptions): Promise<RunResult> {
   requireScope(opts.principal, op.scope)
+  const key = op.scope === 'write' ? opts.idempotencyKey?.trim().slice(0, 200) : undefined
+  if (!key) return execute(op, rawInput, opts)
+  return oneAtATime(JSON.stringify([principalTokenId(opts.principal), key]), () => execute(op, rawInput, opts, key))
+}
 
+async function execute(op: Operation, rawInput: unknown, opts: RunOptions, givenKey?: string): Promise<RunResult> {
   const parsed = operationInput(op).parse(rawInput ?? {}) as Record<string, unknown>
   const dryRun = op.scope === 'write' && parsed.dryRun === true
   delete parsed.dryRun
 
   const tokenId = principalTokenId(opts.principal)
-  const key = op.scope === 'write' && !dryRun ? opts.idempotencyKey?.trim().slice(0, 200) || undefined : undefined
+  const key = dryRun ? undefined : givenKey
   const requestHash = crypto.createHash('sha256').update(JSON.stringify(parsed)).digest('hex')
   if (key) {
     const prior = await findIdempotentResponse({ tokenId, key, operation: op.name, requestHash })

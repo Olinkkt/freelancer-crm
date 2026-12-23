@@ -3,7 +3,8 @@ import { createClient, type Client, type InStatement, type Transaction } from '@
 /** How long a write waits for another process (a backup, the sqlite3 shell) to let go of the file */
 const BUSY_TIMEOUT_MS = 5000
 
-const isRead = (sql: string) => /^\s*(select|pragma)\b/i.test(sql)
+/** `PRAGMA name` reads, `PRAGMA name = value` writes */
+const isRead = (sql: string) => /^\s*(select\b|pragma\b[^=]*$)/i.test(sql)
 
 /**
  * The SQLite client the app uses. SQLite takes one writer at a time and waiting for

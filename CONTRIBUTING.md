@@ -31,6 +31,8 @@ pnpm test:e2e
 
 They use your installed Chrome. Without it, run `pnpm exec playwright install chromium` and set `E2E_BROWSER_CHANNEL=chromium`.
 
+CI also runs `pnpm test:postgres`. To run it yourself, set `TEST_POSTGRES_URL` to a PostgreSQL database that may be emptied.
+
 Tests use `data/test.db` and wipe its tables. To run one file:
 
 ```bash

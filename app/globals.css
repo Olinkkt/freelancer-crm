@@ -681,9 +681,39 @@ button {
   background: #fafbfc;
 }
 
-.deals-list-row:focus-visible {
+.deals-list-row:has(> .row-open:focus-visible) {
   outline: 2px solid var(--blue);
   outline-offset: -2px;
+}
+
+/* The button that opens a row: its focus ring goes around the whole row */
+.row-open {
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-open:focus-visible {
+  outline: none;
+}
+
+.row-open-text {
+  min-width: 0;
+}
+
+.row-open-text small {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-fog-400);
+  font-size: 11px;
 }
 
 .clients-list .deals-list-head,

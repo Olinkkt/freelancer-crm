@@ -3,6 +3,7 @@ import { checkIsAuthenticated } from '@/lib/auth/session'
 import { TOKEN_PREFIX, verifyApiToken, type ApiScope } from '@/lib/db/api-tokens'
 import { ACCESS_TOKEN_PREFIX, verifyOAuthAccessToken } from '@/lib/db/oauth'
 import { mcpResource } from '@/lib/oauth/config'
+import { publicOrigin } from '@/lib/public-origin'
 import { ApiError } from './errors'
 
 export type Principal =
@@ -54,6 +55,29 @@ export class InvalidTokenError extends ApiError {
 }
 
 /**
+ * Without a token, a request counts as the operator because of a cookie, or because there
+ * is no passcode at all. Any website open in the same browser can send such requests, so
+ * only the app's own pages (and tools that are not browsers) may.
+ */
+function assertFromThisApp(req: Request): void {
+  const site = req.headers.get('sec-fetch-site')
+  const origin = req.headers.get('origin')
+  const hosts = [req.headers.get('host'), req.headers.get('x-forwarded-host')?.split(',')[0].trim(), new URL(publicOrigin(req)).host]
+  const foreignOrigin = origin !== null && !(URL.canParse(origin) && hosts.includes(new URL(origin).host))
+  if (foreignOrigin || (site !== null && site !== 'same-origin' && site !== 'none')) {
+    throw new ApiError('unauthorized', 'Requests from other websites need an API token', {
+      hint: 'Send "Authorization: Bearer fcrm_…". Create a token in Settings → API.',
+    })
+  }
+
+  // Forms and "simple" requests can cross sites; JSON can't without asking first
+  const type = req.headers.get('content-type')
+  if (req.method !== 'GET' && type && !/^application\/([\w.-]+\+)?json\b/i.test(type)) {
+    throw new ApiError('validation_failed', 'Send the body as JSON', { hint: 'Set "Content-Type: application/json".' })
+  }
+}
+
+/**
  * Authenticates a /api/v1 or /api/mcp request.
  * A scoped token (fcrm_…) wins. Without one, the browser session cookie counts.
  * On /api/mcp, an OAuth access token (fcrmo_…) or MCP_STATIC_TOKEN also works.
@@ -96,6 +120,7 @@ export async function authenticateApi(req: Request, opts: { surface?: 'rest' | '
   }
 
   if (await checkIsAuthenticated(req)) {
+    assertFromThisApp(req)
     return { kind: 'operator', scopes: ['read', 'write'] }
   }
 

@@ -1,6 +1,8 @@
+import { actionOrigin } from '@/lib/public-origin'
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { getWorkspaceSettings } from '@/lib/db/repository'
+import { safeEqual } from '@/lib/safe-equal'
 
 /**
  * The operator gate. It is on when AUTH_SECRET is set or the workspace has a
@@ -11,8 +13,6 @@ import { getWorkspaceSettings } from '@/lib/db/repository'
 const COOKIE_NAME = 'crm_operator_session'
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60 // 30 days
 const LEGACY_SHA256_RE = /^[0-9a-f]{64}$/
-
-const safeEqual = (a: Buffer, b: Buffer) => a.length === b.length && crypto.timingSafeEqual(a, b)
 
 // -------------------------------------------------------------
 // PASSCODES
@@ -134,7 +134,8 @@ export async function setOperatorSession(): Promise<void> {
   try {
     ;(await cookies()).set(COOKIE_NAME, createSessionToken(secret), {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      // Browsers drop Secure cookies on plain http, e.g. http://192.168.1.10:3000 on the home network
+      secure: (await actionOrigin()).startsWith('https://'),
       sameSite: 'lax',
       path: '/',
       maxAge: SESSION_MAX_AGE_SECONDS,

@@ -4,6 +4,7 @@ import { getWorkspaceSettings } from '@/lib/db/repository'
 import { CHALLENGE_RE, createAuthCode, getOAuthClient, normalizeScope, OAuthError, type OAuthClient } from '@/lib/db/oauth'
 import { isAllowedRedirectUri, mcpResource, redirectUriMatches } from '@/lib/oauth/config'
 import { publicOrigin } from '@/lib/public-origin'
+import { safeEqual } from '@/lib/safe-equal'
 import { consentPage, errorPage } from '@/lib/oauth/consent-page'
 
 export const dynamic = 'force-dynamic'
@@ -89,12 +90,6 @@ async function workspaceGate(): Promise<{ ok: true; operatorName: string } | { o
     return { ok: false, message: 'Set an operator passcode (Settings) or AUTH_SECRET before connecting apps with OAuth.' }
   }
   return { ok: true, operatorName: settings.operatorName }
-}
-
-function safeEqual(a: string, b: string): boolean {
-  const x = Buffer.from(a)
-  const y = Buffer.from(b)
-  return x.length === y.length && crypto.timingSafeEqual(x, y)
 }
 
 export async function GET(req: Request) {

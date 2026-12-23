@@ -1,61 +1,36 @@
-import crypto from 'crypto'
 import { getWorkspaceData, getWorkspaceSettings } from '@/lib/db/repository'
 import { generateIcsCalendar } from '@/lib/calendar/ical-generator'
+import { safeEqual } from '@/lib/safe-equal'
 
 export const dynamic = 'force-dynamic'
 
-/** Constant-time comparison, so response timing doesn't leak the token */
-function sameToken(a: string, b: string): boolean {
-  const ab = Buffer.from(a)
-  const bb = Buffer.from(b)
-  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb)
-}
+const text = (body: string, status: number) =>
+  new Response(body, { status, headers: { 'Content-Type': 'text/plain' } })
 
-export async function GET(
-  _req: Request,
-  props: { params: Promise<{ token: string }> }
-) {
-  const params = await props.params
-  const requestedToken = params?.token?.trim()
-
-  if (!requestedToken) {
-    return new Response('Unauthorized: Missing calendar feed token', {
-      status: 401,
-      headers: { 'Content-Type': 'text/plain' },
-    })
-  }
-
+export async function GET(_req: Request, props: { params: Promise<{ token: string }> }) {
+  const { token } = await props.params
   const settings = await getWorkspaceSettings()
-  const validToken = settings?.calendarFeedToken
 
-  if (!validToken || !sameToken(requestedToken, validToken)) {
-    return new Response('Unauthorized: Invalid or revoked calendar feed token', {
-      status: 401,
-      headers: { 'Content-Type': 'text/plain' },
-    })
+  if (!settings?.calendarFeedToken || !safeEqual(token.trim(), settings.calendarFeedToken)) {
+    return text('Unauthorized: Invalid or revoked calendar feed token', 401)
   }
 
   try {
-    const workspace = await getWorkspaceData()
-    const operatorName = settings?.operatorName || 'Operator'
-    const icsContent = generateIcsCalendar({
-      calendarName: `${operatorName} — Freelancer CRM`,
-      calendarDescription: `Deal next actions for ${operatorName}`,
-      deals: workspace.deals || [],
+    const { deals } = await getWorkspaceData()
+    const ics = generateIcsCalendar({
+      calendarName: `${settings.operatorName} — Freelancer CRM`,
+      calendarDescription: `Deal next actions for ${settings.operatorName}`,
+      deals,
     })
-
-    return new Response(icsContent, {
-      status: 200,
+    return new Response(ics, {
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8',
         'Content-Disposition': 'inline; filename="freelancer-crm.ics"',
         'Cache-Control': 'private, max-age=1800, stale-while-revalidate=3600',
       },
     })
-  } catch (err: any) {
-    return new Response('Failed to generate calendar feed', {
-      status: 500,
-      headers: { 'Content-Type': 'text/plain' },
-    })
+  } catch (err) {
+    console.error('[calendar feed]', err)
+    return text('Failed to generate calendar feed', 500)
   }
 }

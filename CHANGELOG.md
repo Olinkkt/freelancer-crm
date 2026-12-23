@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Security: the CRM warns you when other devices can open it and no passcode is set. Hide the warning if a VPN or proxy already protects it.
+- Change: on phones, Deals and Clients show the list much higher, under a compact title and summary.
+
 ## 0.2.0 - 2026-12-23
 
 - **Changed, check your setup:** `docker compose` now accepts connections only from the same computer. To open the CRM from other devices at home, set `CRM_BIND=0.0.0.0` and a passcode. Coolify and other proxies that use the Dockerfile are not affected.

@@ -28,6 +28,12 @@ export function publicOrigin(source?: Request | Pick<Headers, 'get'>): string {
   return `${proto}://${host}`
 }
 
+/** Whether an origin works only on the computer the CRM runs on */
+export function isLoopbackOrigin(origin: string): boolean {
+  const { hostname } = new URL(origin)
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(\.\d+){3}$/.test(hostname)
+}
+
 /** publicOrigin() for server actions, which have no Request object */
 export async function actionOrigin(): Promise<string> {
   try {

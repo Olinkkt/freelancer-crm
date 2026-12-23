@@ -259,6 +259,25 @@ button {
   padding: 28px 48px 36px;
 }
 
+/* No passcode on a CRM that other devices can reach */
+.open-access-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border: 1px solid #fae8c3;
+  border-radius: var(--radius-cards);
+  background: #fff9ee;
+  color: #925807;
+  font-size: 13px;
+}
+
+.open-access-warning svg { flex-shrink: 0; }
+.open-access-warning p { flex: 1 1 220px; margin: 0; }
+.open-access-warning div { display: flex; align-items: center; gap: 12px; }
+
 .page-heading {
   display: flex;
   justify-content: space-between;
@@ -1235,8 +1254,10 @@ button {
   .topbar .topbar-search { min-width: 0; flex-shrink: 1; overflow: hidden; }
   .topbar-search .search-shortcut { display: none; }
   .topbar { padding: 0 18px; }
-  .content-wrap { padding: 28px 16px 45px; }
-  .page-heading { align-items: flex-start; gap: 20px; flex-direction: column; }
+  .content-wrap { padding: 20px 16px 45px; }
+  /* Title and button on one line, so the list below starts higher */
+  .page-heading { align-items: center; gap: 12px; margin-bottom: 14px; }
+  .page-heading .subcopy { display: none; }
   .followup-row:not(.today-row) time { display: none; }
 
   .home-footer button { min-height: 44px; }
@@ -1251,9 +1272,14 @@ button {
   .deals-stage-filter button { padding-top: 14px; padding-bottom: 14px; }
 
   /* Mobile only: summary cards fit the width instead of clipping */
-  .deal-summary > div, .company-summary > div { min-width: 0; padding: 12px; }
+  .deal-summary > div, .company-summary > div { min-width: 0; padding: 8px 12px; gap: 0; }
+  .deal-summary small, .company-summary small { display: none; }
+  /* The page title already says what the list is */
+  .company-toolbar > :first-child:not(:only-child) { display: none; }
+  .company-tools, .company-tools .search-field { flex: 1; }
+  .search-field input { width: 100%; }
   .deal-summary, .company-summary { gap: 8px; }
-  .deal-summary strong, .company-summary strong { font-size: 20px; }
+  .deal-summary strong, .company-summary strong { font-size: 17px; }
 }
 
 @media (max-width: 460px) {

@@ -10,11 +10,13 @@ import { CURRENCIES, LOCALES } from '@/lib/currencies'
 
 interface ProfileModalProps {
   settings: WorkspaceSettings
+  /** Start in the passcode field instead of the name */
+  focusPasscode?: boolean
   onClose: () => void
   onSaved: (updated: WorkspaceSettings) => void
 }
 
-export function ProfileModal({ settings, onClose, onSaved }: ProfileModalProps) {
+export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: ProfileModalProps) {
   const [name, setName] = useState(settings.operatorName)
   const [email, setEmail] = useState(settings.operatorEmail)
   const [role, setRole] = useState(settings.operatorRole)
@@ -64,7 +66,7 @@ export function ProfileModal({ settings, onClose, onSaved }: ProfileModalProps) 
       <form onSubmit={save} className="p-6 space-y-4 overflow-y-auto">
         <FormError>{error}</FormError>
         <Field label="Full name *">
-          <input data-autofocus type="text" required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
+          <input data-autofocus={focusPasscode ? undefined : true} type="text" required value={name} onChange={(e) => setName(e.target.value)} className={INPUT} />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Work email *">
@@ -106,6 +108,7 @@ export function ProfileModal({ settings, onClose, onSaved }: ProfileModalProps) 
         <div className="pt-4 border-t border-[#f0f1f3] grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="New passcode" hint="Leave blank to keep the current one.">
             <input
+              data-autofocus={focusPasscode || undefined}
               type="password"
               autoComplete="new-password"
               value={passcode}

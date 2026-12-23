@@ -17,6 +17,7 @@ import {
 } from '@/lib/db/repository'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { sanitizeErrorMessage } from '@/lib/errors'
+import { actionOrigin, isLoopbackOrigin } from '@/lib/public-origin'
 import { ClaimWorkspaceSchema, UpdateSettingsSchema, parseInput } from '@/lib/validations'
 import type { z } from 'zod'
 import { headers } from 'next/headers'
@@ -37,6 +38,8 @@ export async function getAuthStatus(): Promise<{
   authenticated: boolean
   isSetupComplete: boolean
   envAuthRequired: boolean
+  /** Opened from another device, or meant to be (PUBLIC_URL), with nothing asking who it is */
+  openToNetwork: boolean
   /** Shown on the passcode screen, so it is sent even before signing in */
   operatorName?: string
   /** Only once signed in */
@@ -59,6 +62,7 @@ export async function getAuthStatus(): Promise<{
     authenticated,
     isSetupComplete: Boolean(stored?.isClaimed),
     envAuthRequired,
+    openToNetwork: !required && !isLoopbackOrigin(await actionOrigin()),
     operatorName: stored?.operatorName,
     settings,
   }

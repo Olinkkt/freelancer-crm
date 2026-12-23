@@ -12,12 +12,14 @@ import { OPERATOR_CONFIG } from '@/lib/config'
 interface SetupWizardProps {
   onSetupComplete: (settings: WorkspaceSettings) => void
   envAuthRequired?: boolean
+  /** Other devices can reach this address and nothing protects it */
+  openToNetwork?: boolean
 }
 
 const LABEL = 'block text-xs font-semibold text-[#1c1d1f] mb-2'
 const HINT = 'text-[11px] text-slate-600'
 
-export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardProps) {
+export function SetupWizard({ onSetupComplete, envAuthRequired, openToNetwork }: SetupWizardProps) {
   const defaultCurrency = CURRENCIES.find((c) => c.code === OPERATOR_CONFIG.currency) || CURRENCIES[0]
   const [operatorName, setOperatorName] = useState('')
   const [operatorEmail, setOperatorEmail] = useState('')
@@ -147,7 +149,13 @@ export function SetupWizard({ onSetupComplete, envAuthRequired }: SetupWizardPro
 
           <div className="pt-4 border-t border-[#f0f1f3]">
             <span className="block text-xs font-semibold text-[#1c1d1f] mb-1">Passcode</span>
-            <p className={`${HINT} mb-2`}>Optional. Leave blank to keep the workspace open.</p>
+            {openToNetwork ? (
+              <p className="text-[11px] text-[#925807] mb-2">
+                Recommended: other devices can reach this address. Without a passcode, anyone who opens it can see your data.
+              </p>
+            ) : (
+              <p className={`${HINT} mb-2`}>Optional. Leave blank to keep the workspace open.</p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 type="password"

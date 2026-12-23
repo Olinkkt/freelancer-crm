@@ -292,6 +292,19 @@ describe('Server Actions Integration', () => {
       await db.deleteFrom('workspace_settings').execute()
     })
 
+    it('reports a workspace that other devices can open without a passcode', async (t) => {
+      t.after(() => delete process.env.PUBLIC_URL)
+      const open = async (url: string) => {
+        process.env.PUBLIC_URL = url
+        return (await getAuthStatus()).openToNetwork
+      }
+      for (const url of ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://[::1]:3000']) assert.equal(await open(url), false, url)
+      for (const url of ['http://192.168.1.10:3000', 'https://crm.example.com', 'http://127.example.com']) assert.equal(await open(url), true, url)
+      process.env.AUTH_SECRET = 'a-secret-that-protects-it'
+      assert.equal(await open('https://crm.example.com'), false)
+      delete process.env.AUTH_SECRET
+    })
+
     it('claims workspace and locks it from subsequent claims', async () => {
       let status = await getAuthStatus()
       assert.equal(status.isSetupComplete, false)

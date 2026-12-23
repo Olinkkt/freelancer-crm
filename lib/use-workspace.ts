@@ -81,6 +81,7 @@ export function useWorkspace(addToast: AddToast) {
   /** True once deals and clients have arrived at least once */
   const [hasData, setHasData] = useState(false)
   const [authRequired, setAuthRequired] = useState(false)
+  const [openToNetwork, setOpenToNetwork] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(true)
   const [isSetupComplete, setIsSetupComplete] = useState(true)
 
@@ -114,6 +115,7 @@ export function useWorkspace(addToast: AddToast) {
     try {
       const auth = await getAuthStatus()
       setAuthRequired(auth.required)
+      setOpenToNetwork(auth.openToNetwork)
       setIsAuthenticated(auth.authenticated)
       setIsSetupComplete(auth.isSetupComplete)
       if (auth.settings) setSettings(auth.settings)
@@ -387,6 +389,7 @@ export function useWorkspace(addToast: AddToast) {
     isLoading,
     hasData,
     authRequired,
+    openToNetwork,
     isAuthenticated,
     isSetupComplete,
     loadData,

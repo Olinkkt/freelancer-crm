@@ -15,6 +15,7 @@ import { FollowUpModal } from '@/components/modals/follow-up-modal'
 import { NotesModal } from '@/components/modals/notes-modal'
 import { ProfileModal } from '@/components/modals/profile-modal'
 import { ShortcutsModal } from '@/components/modals/shortcuts-modal'
+import { OpenAccessWarning } from '@/components/shell/open-access-warning'
 import { Sidebar } from '@/components/shell/sidebar'
 import { Topbar } from '@/components/shell/topbar'
 import { ToastHUD } from '@/components/ui/toast-hud'
@@ -41,7 +42,7 @@ type OpenModal =
   | { type: 'follow-up'; followUp: FollowUpItem }
   | { type: 'notes'; dealId: string }
   | { type: 'shortcuts' }
-  | { type: 'profile' }
+  | { type: 'profile'; passcode?: boolean }
   | { type: 'calendar-feed' }
 
 export default function Page() {
@@ -132,6 +133,7 @@ export default function Page() {
     return (
       <SetupWizard
         envAuthRequired={authRequired}
+        openToNetwork={workspace.openToNetwork}
         onSetupComplete={(claimed) => {
           workspace.unlock()
           addToast(`Welcome to your workspace, ${claimed.operatorName}!`)
@@ -279,6 +281,7 @@ export default function Page() {
         return (
           <ProfileModal
             settings={settings}
+            focusPasscode={modal.passcode}
             onClose={closeModal}
             onSaved={(updated) => {
               workspace.setSettings(updated)
@@ -316,7 +319,12 @@ export default function Page() {
           onSearch={() => setIsPaletteOpen(true)}
           onProfile={() => navigate('Settings')}
         />
-        <div className="content-wrap">{renderView()}</div>
+        <div className="content-wrap">
+          {workspace.openToNetwork && (
+            <OpenAccessWarning onSetPasscode={() => setModal({ type: 'profile', passcode: true })} />
+          )}
+          {renderView()}
+        </div>
       </main>
 
       {process.env.NODE_ENV !== 'production' && <DataToggle />}

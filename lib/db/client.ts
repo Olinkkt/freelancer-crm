@@ -4,16 +4,19 @@ import { Pool } from 'pg'
 import path from 'path'
 import fs from 'fs'
 import { Database } from './schema'
+import { createSqliteClient } from './sqlite-client'
 
 // Global cache for Next.js hot module reloading
 const globalForDb = globalThis as unknown as {
   kyselyDb?: Kysely<Database>
 }
 
-function createDb(): Kysely<Database> {
-  const dbUrl = process.env.DATABASE_URL || 'file:./data/crm.db'
+const dbUrl = process.env.DATABASE_URL || 'file:./data/crm.db'
 
-  if (dbUrl.startsWith('postgres://') || dbUrl.startsWith('postgresql://')) {
+export const isPostgres = /^postgres(ql)?:\/\//.test(dbUrl)
+
+function createDb(): Kysely<Database> {
+  if (isPostgres) {
     // Coolify Option A: Managed PostgreSQL
     const pool = new Pool({
       connectionString: dbUrl,
@@ -50,9 +53,8 @@ function createDb(): Kysely<Database> {
   }
 
   return new Kysely<Database>({
-    dialect: new LibsqlDialect({
-      url: fileUrl,
-    }),
+    // The dialect is typed against the older client it bundles
+    dialect: new LibsqlDialect({ client: createSqliteClient(fileUrl) as never }),
   })
 }
 

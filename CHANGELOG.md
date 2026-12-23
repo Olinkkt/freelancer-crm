@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-23
 
 - **Changed, check your setup:** `docker compose` now accepts connections only from the same computer. To open the CRM from other devices at home, set `CRM_BIND=0.0.0.0` and a passcode. Coolify and other proxies that use the Dockerfile are not affected.
 - Data: before an update changes the SQLite database, and before a backup is restored, the CRM saves a copy in `data/backups` (the newest five of each). If the copy can't be made, nothing is changed.

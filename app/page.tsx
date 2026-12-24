@@ -36,7 +36,7 @@ import { useWorkspace } from '@/lib/use-workspace'
 
 /** The one modal that is open, with what it is about. The palette is separate: it opens over a modal. */
 type OpenModal =
-  | { type: 'deal'; deal?: Deal; clientName?: string }
+  | { type: 'deal'; deal?: Deal; client?: Contact }
   | { type: 'client'; client?: Contact }
   | { type: 'client-preview'; clientId: string }
   | { type: 'follow-up'; followUp: FollowUpItem }
@@ -185,7 +185,7 @@ export default function Page() {
           onAddClient={newClient}
           onPreviewClient={(client) => setModal({ type: 'client-preview', clientId: client.id })}
           onEditClient={editClient}
-          onCreateDeal={(client) => setModal({ type: 'deal', clientName: client.name })}
+          onCreateDeal={(client) => setModal({ type: 'deal', client })}
           onDeleteClient={workspace.deleteClient}
         />
       )
@@ -227,7 +227,7 @@ export default function Page() {
         return (
           <DealModal
             deal={modal.deal}
-            clientName={modal.clientName}
+            client={modal.client}
             clients={contacts}
             settings={settings}
             onClose={closeModal}

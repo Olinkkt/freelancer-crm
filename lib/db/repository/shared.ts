@@ -21,12 +21,26 @@ export function parseList<T extends object>(json: string | null | undefined): T[
 export const normalize = (v: string | null | undefined) => (v ? v.trim().toLowerCase() : '')
 
 /**
- * Every deal belongs to a client (person). Resolves the client by id, then by
- * email, then by name; creates the client when none matches.
+ * The client someone means by a name and maybe an email. The email decides. Two people may
+ * share a name, so a name never beats a different email: with an email given, it finds only
+ * a client that has none. Several matches mean the name alone can't tell.
+ */
+export function findClients<T extends { name: string; email?: string | null }>(clients: T[], name?: string | null, email?: string | null): T[] {
+  const byEmail = normalize(email) ? clients.find((c) => normalize(c.email) === normalize(email)) : undefined
+  if (byEmail) return [byEmail]
+  if (!normalize(name)) return []
+  return clients.filter((c) => normalize(c.name) === normalize(name) && !(normalize(email) && normalize(c.email)))
+}
+
+/**
+ * Every deal belongs to a client (person). Resolves the client by id, else with findClients;
+ * creates the client when none matches. A name that several clients share is refused, unless
+ * `takeFirst`: for old data without an id, where there is nobody to ask.
  */
 export async function resolveDealClient(
   executor: Kysely<Database>,
   input: { contactId?: string | null; contactName?: string | null; contactEmail?: string | null },
+  { takeFirst = false } = {},
 ): Promise<{ id: string; name: string; email: string; isNew?: boolean }> {
   if (input.contactId) {
     const byId = await executor
@@ -44,10 +58,10 @@ export async function resolveDealClient(
   }
 
   const all = await executor.selectFrom('contacts').select(['id', 'name', 'email']).execute()
-  const match =
-    (email && all.find((c) => normalize(c.email) === normalize(email))) ||
-    (name && all.find((c) => normalize(c.name) === normalize(name)))
-  if (match) return match
+  const matches = findClients(all, name, email)
+  if (matches.length === 1 || (matches.length > 1 && takeFirst)) return matches[0]
+  // With a new email it is one more person of that name
+  if (matches.length > 1 && !email) throw new Error(`Several clients are named "${name}". Pick one of them.`)
 
   const now = new Date().toISOString()
   const created = { id: generateId('cont'), name: name || email, email }

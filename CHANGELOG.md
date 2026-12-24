@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fix: a deal goes to the client you picked when two share a name. If you only type a shared name, the form asks which one.
+- Fix: in the API and MCP, a name no longer matches a client with a different email, and a name several clients share is refused with their ids.
+- Privacy: the calendar feed no longer contains deal notes and values. Calendars you already subscribed to drop them at their next refresh.
+- Security: a new passcode needs at least 8 characters, and setup asks before it continues without one. A shorter passcode you already have still works; change it in Settings → Profile.
+- Security: changing the passcode signs out every device, also when `AUTH_SECRET` is set. If you use both, you have to sign in once after this update.
+
 ## 0.2.2 - 2026-12-24
 
 - Fix: text you typed is kept when saving fails. Notes come back when you open them again and save once the server answers; tasks, new cards, client materials, follow-ups and the profile form stay open or give the text back.

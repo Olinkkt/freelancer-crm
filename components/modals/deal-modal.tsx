@@ -17,7 +17,7 @@ interface DealModalProps {
   /** The deal being edited; without one the form adds a new deal */
   deal?: Deal
   /** Prefills the client of a new deal */
-  clientName?: string
+  client?: Contact
   /** Existing clients; typing a new name creates a client on save */
   clients: Contact[]
   settings: WorkspaceSettings
@@ -29,9 +29,14 @@ interface DealModalProps {
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-export function DealModal({ deal, clientName = '', clients, settings, onClose, onAdd, onUpdate }: DealModalProps) {
+/** Tells apart clients with the same name */
+const clientDetail = (c: Contact) => c.email || c.phone || undefined
+
+export function DealModal({ deal, client: initialClient, clients, settings, onClose, onAdd, onUpdate }: DealModalProps) {
   const [title, setTitle] = useState(deal?.title ?? '')
-  const [client, setClient] = useState(deal?.contactName ?? clientName)
+  const [client, setClient] = useState(deal?.contactName ?? initialClient?.name ?? '')
+  // Which client is meant: two may share a name. Unset while the name is typed.
+  const [clientId, setClientId] = useState(deal?.contactId ?? initialClient?.id)
   const [value, setValue] = useState(() => (deal ? formatDealValue(deal.rawAmount || deal.value, settings) : ''))
   const [initialValue] = useState(value)
   const [stage, setStage] = useState<DealStage>(deal?.stage ?? 'Lead')
@@ -47,7 +52,7 @@ export function DealModal({ deal, clientName = '', clients, settings, onClose, o
   const [startDate, setStartDate] = useState(() => normalizeDueDate(deal?.startDate) ?? '')
   const [endDate, setEndDate] = useState(() => normalizeDueDate(deal?.endDate) ?? '')
   const { saving, error, setError, submit, close } = useFormSave(
-    { title, client, value, stage, waiting, nextAction, dueDate, notes, startDate, endDate },
+    { title, client, clientId, value, stage, waiting, nextAction, dueDate, notes, startDate, endDate },
     onClose
   )
 
@@ -55,6 +60,9 @@ export function DealModal({ deal, clientName = '', clients, settings, onClose, o
     setStage(next)
     if (!deal && isUntouchedPreset(nextAction)) setNextAction(nextActionPresets(next)[0] ?? '')
   }
+
+  const namesakes = clients.filter((c) => sameName(c.name, client))
+  const chosen = clients.find((c) => c.id === clientId)
 
   const save = (e?: FormEvent) => {
     e?.preventDefault()
@@ -67,11 +75,13 @@ export function DealModal({ deal, clientName = '', clients, settings, onClose, o
     }
     if (startDate && endDate && endDate < startDate) return setError('The deadline is before the start date.')
 
-    // Keep the deal's own client while the name is unchanged (two clients may share a name),
-    // else link an existing one by name; otherwise the server creates a client
-    const existing =
-      (deal && sameName(deal.contactName, client) && clients.find((c) => c.id === deal.contactId)) ||
-      clients.find((c) => sameName(c.name, client))
+    // The client picked, else the deal's own while the name is unchanged, else the only one
+    // with that name; otherwise the server creates a client
+    const ownId = deal && sameName(deal.contactName, client) ? deal.contactId : undefined
+    const existing = clients.find((c) => c.id === (clientId ?? ownId)) ?? (namesakes.length === 1 ? namesakes[0] : undefined)
+    if (!existing && namesakes.length > 1) {
+      return setError(`You have ${namesakes.length} clients named "${client.trim()}". Pick the right one from the list.`)
+    }
     // Untouched, the amount stays exactly as it is stored
     const rawAmount = deal && value === initialValue ? deal.rawAmount : parseMoneyInput(value)
 
@@ -113,12 +123,20 @@ export function DealModal({ deal, clientName = '', clients, settings, onClose, o
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Client *" htmlFor="deal-client">
+          <Field
+            label="Client *"
+            htmlFor="deal-client"
+            hint={namesakes.length > 1 && chosen ? clientDetail(chosen) : undefined}
+          >
             <Combobox
               id="deal-client"
               value={client}
-              onChange={setClient}
-              options={clients.map((c) => ({ id: c.id, label: c.name, sublabel: c.email || undefined }))}
+              selectedId={clientId}
+              onChange={(name, picked) => {
+                setClient(name)
+                setClientId(picked?.id)
+              }}
+              options={clients.map((c) => ({ id: c.id, label: c.name, sublabel: clientDetail(c) }))}
               placeholder="Choose or add a client"
               required
               maxLength={100}

@@ -5,6 +5,7 @@ import { updateWorkspaceSettingsAction } from '@/app/actions/auth'
 import { Field, FormActions, FormError, INPUT } from '@/components/ui/form'
 import { Modal } from '@/components/ui/modal'
 import { errorMessage } from '@/lib/action-result'
+import { MIN_PASSCODE_LENGTH, passcodeProblem } from '@/lib/config'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { CURRENCIES, LOCALES } from '@/lib/currencies'
 import { useFormSave } from '@/lib/use-form-save'
@@ -39,6 +40,8 @@ export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: Prof
   const save = (e?: FormEvent) => {
     e?.preventDefault()
     if (!name.trim() || !email.trim()) return setError('Name and email are required.')
+    const problem = passcodeProblem(passcode)
+    if (problem) return setError(problem)
     if (passcode.trim() !== confirmation.trim()) return setError('Passcodes do not match.')
 
     submit(async () => {
@@ -106,7 +109,7 @@ export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: Prof
           </Field>
         </div>
         <div className="pt-4 border-t border-[#f0f1f3] grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="New passcode" hint="Leave blank to keep the current one.">
+          <Field label="New passcode" hint={`At least ${MIN_PASSCODE_LENGTH} characters. Leave blank to keep the current one. Changing it signs out other devices.`}>
             <input
               data-autofocus={focusPasscode || undefined}
               type="password"

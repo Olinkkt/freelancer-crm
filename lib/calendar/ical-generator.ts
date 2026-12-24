@@ -100,12 +100,11 @@ export function generateIcsCalendar(options: IcsCalendarOptions = {}): string {
     const dayAfter = getDateString(addDays(new Date(y, m - 1, d), 1))
     const uid = `deal-milestone-${deal.id}@freelancercrm.local`
     const summary = `Milestone: ${deal.next} (${deal.contactName})`
+    // The calendar service stores all of this, so no notes and no money
     const descriptionLines: string[] = [
       `Deal: ${deal.title}`,
-      `Value: ${deal.value}`,
       `Stage: ${deal.stage}`,
       deal.contactName ? `Client: ${deal.contactName}` : '',
-      deal.notes ? `\nNotes:\n${deal.notes}` : '',
     ].filter(Boolean)
 
     lines.push('BEGIN:VEVENT')

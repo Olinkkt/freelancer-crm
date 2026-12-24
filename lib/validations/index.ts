@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isLocale } from '@/lib/config'
+import { MIN_PASSCODE_LENGTH, isLocale, passcodeProblem } from '@/lib/config'
 import { DEAL_STAGES } from '@/lib/crm-types'
 import { isTimeZone } from '@/lib/date-utils'
 
@@ -248,6 +248,8 @@ export const FollowUpActionSchema = z.object({
 const SettingsText = (max: number) => z.string().trim().max(max)
 const Locale = SettingsText(35).refine(isLocale, 'Unknown locale')
 
+const NewPasscode = z.string().max(500).refine((v) => !passcodeProblem(v), `Use at least ${MIN_PASSCODE_LENGTH} characters for the passcode`)
+
 export const ClaimWorkspaceSchema = z.object({
   operatorName: SettingsText(200).min(1, 'Name is required'),
   operatorEmail: SettingsText(320).min(1, 'Email is required'),
@@ -255,14 +257,14 @@ export const ClaimWorkspaceSchema = z.object({
   currency: SettingsText(10).min(1, 'Currency is required'),
   currencySymbol: SettingsText(10).min(1, 'Currency symbol is required'),
   locale: Locale,
-  passcode: z.string().max(500).optional(),
+  passcode: NewPasscode.optional(),
   setupToken: z.string().max(500).optional(),
 })
 
 export const UpdateSettingsSchema = ClaimWorkspaceSchema.omit({ passcode: true, setupToken: true })
   .partial()
   .extend({
-    newPasscode: z.string().max(500).optional(),
+    newPasscode: NewPasscode.optional(),
     timeZone: z.string().max(100).refine(isTimeZone, 'Unknown time zone').optional(),
   })
 

@@ -166,7 +166,7 @@ Because this CRM stores private client information, contract pricing (`Kč`), an
 ### Method 2: Application-Level Auth Gate
 Built in. Either is enough, and both can be used together:
 - Set the `AUTH_SECRET` environment variable. It is also asked for when the workspace is first claimed, so nobody else can claim it.
-- Set a passcode in the setup wizard or in Settings → Profile.
+- Set a passcode of at least 8 characters in the setup wizard or in Settings → Profile. Changing it signs out every device.
 
 Basic Auth in front of the app also blocks the calendar feed, the REST API and MCP clients, which can't answer its prompt.
 
@@ -189,6 +189,7 @@ Basic Auth in front of the app also blocks the calendar feed, the REST API and M
 
 ### Calendar Feed (.ics)
 - Settings → Calendar gives each workspace a private `.ics` feed URL (`/api/calendar/feed/<token>`). No API keys or OAuth are involved.
+- The feed holds next actions with their dates, deal titles, stages and client names. It never holds notes or values. The calendar service you subscribe from stores what it reads.
 - Google Calendar fetches subscribed feeds from Google's servers, so the app must be reachable on a public HTTPS domain for that to work. Apple Calendar on the same network can subscribe to a local URL.
 - If your proxy rewrites the host, make sure it forwards `X-Forwarded-Host` and `X-Forwarded-Proto` so the feed URL shown in Settings is correct.
 

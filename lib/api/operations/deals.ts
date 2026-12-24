@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import * as repo from '@/lib/db/repository'
+import { findClients } from '@/lib/db/repository/shared'
 import { nextDealStage, withStage, type Deal } from '@/lib/crm-types'
 import { formatMoney } from '@/lib/config'
 import { getDateString } from '@/lib/date-utils'
@@ -21,11 +22,22 @@ const DealFields = {
   color: ColorSchema,
 }
 
+/** A name several clients share can't say whose deal it is */
+async function assertOneClient(name?: string, email?: string) {
+  if (email) return
+  const matches = findClients((await repo.getWorkspaceData()).contacts, name)
+  if (matches.length < 2) return
+  throw new ApiError('conflict', `${matches.length} clients are named "${name}"`, {
+    field: 'contactName',
+    hint: `Ask the user which one, then pass contactId: ${matches.map((c) => `${c.id} (${c.email || c.phone || 'no email'})`).join(', ')}.`,
+  })
+}
+
 export const createDeal = defineOperation({
   name: 'create_deal',
   title: 'Create a deal',
   description:
-    'Create a deal for a client. Pass contactId for an existing client, or contactName (and contactEmail) to match or create one. Every deal needs next + nextDueDate unless waiting is true. Search first so you don\'t duplicate an existing deal.',
+    'Create a deal for a client. Pass contactId for an existing client, or contactName (and contactEmail) to match or create one: the email decides, and a name never matches a client with a different email. Every deal needs next + nextDueDate unless waiting is true. Search first so you don\'t duplicate an existing deal.',
   scope: 'write',
   http: { method: 'POST', path: '/deals', status: 201 },
   input: z
@@ -59,6 +71,7 @@ export const createDeal = defineOperation({
   },
   async handler(input, ctx) {
     if (input.contactId) await loadClient(input.contactId)
+    else await assertOneClient(input.contactName, input.contactEmail)
     const settings = await moneySettings()
     const rawAmount = input.rawAmount ?? 0
     const draft: Omit<Deal, 'id'> = {

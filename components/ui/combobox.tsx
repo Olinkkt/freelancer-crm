@@ -13,7 +13,10 @@ interface ComboboxOption {
 
 interface ComboboxProps {
   value: string
-  onChange: (value: string) => void
+  /** `picked` is the option chosen from the list; without it the text was typed */
+  onChange: (value: string, picked?: ComboboxOption) => void
+  /** Tells apart options with the same label */
+  selectedId?: string
   options: ComboboxOption[]
   placeholder?: string
   className?: string
@@ -28,6 +31,7 @@ interface ComboboxProps {
 export function Combobox({
   value,
   onChange,
+  selectedId,
   options,
   placeholder = 'Select or type...',
   className,
@@ -83,7 +87,7 @@ export function Combobox({
 
   const selectOption = (opt: ComboboxOption) => {
     const selectedVal = opt.value !== undefined ? opt.value : opt.label
-    onChange(selectedVal)
+    onChange(selectedVal, opt)
     setIsOpen(false)
     setHighlightedIndex(-1)
   }
@@ -215,7 +219,7 @@ export function Combobox({
           {filteredOptions.length > 0 ? (
             filteredOptions.map((opt, idx) => {
               const optValue = opt.value !== undefined ? opt.value : opt.label
-              const isSelected = value.trim() === optValue.trim()
+              const isSelected = selectedId ? opt.id === selectedId : value.trim() === optValue.trim()
               const isHighlighted = idx === highlightedIndex
 
               return (

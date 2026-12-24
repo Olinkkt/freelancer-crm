@@ -6,7 +6,7 @@ import { formatMoney, OPERATOR_CONFIG } from '@/lib/config'
 import { queueContactSync } from '@/lib/invoicer/sync'
 import { mergeNotes } from '@/lib/merge-notes'
 import { generateId } from '@/lib/id'
-import { resolveDealClient, mapDealRow } from './shared'
+import { resolveDealClient, mapDealRow, normalize } from './shared'
 import { getWorkspaceSettings } from './settings'
 
 // -------------------------------------------------------------
@@ -93,7 +93,10 @@ export async function changeDeal(
     next.waitingSince = next.waiting ? (before.waiting && before.waitingSince) || now : undefined
 
     const clientGiven = !!(next.contactId || next.contactName?.trim() || next.contactEmail?.trim())
-    const client = await resolveDealClient(trx, clientGiven ? next : before)
+    const client = await resolveDealClient(trx, clientGiven ? next : before, {
+      // An old deal without a client id must stay editable
+      takeFirst: !clientGiven || normalize(next.contactName) === normalize(before.contactName),
+    })
     const saved = await trx
       .updateTable('deals')
       .set({ ...dealColumns(next, client), updated_at: now })

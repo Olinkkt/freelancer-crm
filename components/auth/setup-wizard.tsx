@@ -7,7 +7,7 @@ import { FormError, INPUT } from '@/components/ui/form'
 import { errorMessage } from '@/lib/action-result'
 import { CURRENCIES } from '@/lib/currencies'
 import { WorkspaceSettings } from '@/lib/crm-types'
-import { OPERATOR_CONFIG } from '@/lib/config'
+import { MIN_PASSCODE_LENGTH, OPERATOR_CONFIG, passcodeProblem } from '@/lib/config'
 
 interface SetupWizardProps {
   onSetupComplete: (settings: WorkspaceSettings) => void
@@ -42,8 +42,24 @@ export function SetupWizard({ onSetupComplete, envAuthRequired, openToNetwork }:
       return
     }
 
+    const problem = passcodeProblem(passcode)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
     if (passcode !== confirmPasscode) {
       setError('Passcodes do not match. Please verify your entry.')
+      return
+    }
+
+    if (
+      !passcode.trim() &&
+      !envAuthRequired &&
+      !window.confirm(
+        'Continue without a passcode?\n\nAnyone who can open this address can read and change your data, and a malicious website open in your browser might too. You can set one later in Settings.'
+      )
+    ) {
       return
     }
 
@@ -152,9 +168,10 @@ export function SetupWizard({ onSetupComplete, envAuthRequired, openToNetwork }:
             {openToNetwork ? (
               <p className="text-[11px] text-[#925807] mb-2">
                 Recommended: other devices can reach this address. Without a passcode, anyone who opens it can see your data.
+                Use at least {MIN_PASSCODE_LENGTH} characters.
               </p>
             ) : (
-              <p className={`${HINT} mb-2`}>Optional. Leave blank to keep the workspace open.</p>
+              <p className={`${HINT} mb-2`}>Recommended, at least {MIN_PASSCODE_LENGTH} characters. Leave blank to keep the workspace open.</p>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input

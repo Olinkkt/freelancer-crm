@@ -69,7 +69,7 @@ export async function restoreWorkspaceData(snapshot: {
     // 3. Insert deals
     if (snapshot.deals && snapshot.deals.length > 0) {
       for (const d of snapshot.deals) {
-        const client = await resolveDealClient(trx, d)
+        const client = await resolveDealClient(trx, d, { takeFirst: true })
         await trx
           .insertInto('deals')
           .values({

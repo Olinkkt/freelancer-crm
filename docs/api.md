@@ -69,7 +69,7 @@ curl -X POST $CRM/deals -H "Authorization: Bearer $TOKEN" -H 'content-type: appl
        "rawAmount":45000,"next":"Send proposal","nextDueDate":"friday"}'
 ```
 
-The client is matched by email or name, or created.
+The client is matched by email, or by name if the email isn't a different one, or created. If several clients share the name and you pass no email, you get a `409` that lists their ids: pass `contactId`.
 
 ### What's due today
 

@@ -3,6 +3,15 @@
  * Configured via NEXT_PUBLIC_* environment variables or fallback values.
  */
 
+/** For a new passcode; a shorter one from an earlier version still opens the CRM */
+export const MIN_PASSCODE_LENGTH = 8
+
+/** What is wrong with a new passcode, or null. Blank means none was given. */
+export function passcodeProblem(passcode: string): string | null {
+  const length = passcode.trim().length
+  return length > 0 && length < MIN_PASSCODE_LENGTH ? `Use at least ${MIN_PASSCODE_LENGTH} characters for the passcode.` : null
+}
+
 /** Whether numbers and dates can be formatted with it: "en_US" makes the browser throw */
 export function isLocale(value: string): boolean {
   try {

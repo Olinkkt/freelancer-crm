@@ -50,7 +50,7 @@ export function CalendarFeedModal({ onClose }: { onClose: () => void }) {
         <Field
           label="Private link"
           htmlFor="feed-url"
-          hint="Subscribe once; calendar apps refresh it every few hours. Anyone with the link can read the feed."
+          hint="Subscribe once; calendar apps refresh it every few hours. Anyone with the link, and your calendar service, can read the next actions, deal titles, stages and client names. Notes and values are never included."
         >
           <div className="flex items-center gap-2">
             <input

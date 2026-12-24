@@ -56,13 +56,13 @@ export function matchesAuthSecret(passcode: string): boolean {
 // -------------------------------------------------------------
 
 /**
- * The key sessions are signed with: AUTH_SECRET, else the workspace passcode
- * hash (so changing the passcode ends every session). Empty when the
+ * The key sessions are signed with: AUTH_SECRET and the workspace passcode hash,
+ * whichever are set, so changing either ends every session. Empty when the
  * workspace is open.
  */
 async function signingSecret(): Promise<string> {
-  if (envSecret()) return envSecret()
-  return (await getWorkspaceSettings())?.passcodeHash ?? ''
+  const passcodeHash = (await getWorkspaceSettings())?.passcodeHash
+  return [envSecret(), passcodeHash].filter(Boolean).join(':')
 }
 
 const sign = (payload: string, secret: string) => crypto.createHmac('sha256', secret).update(payload).digest('hex')

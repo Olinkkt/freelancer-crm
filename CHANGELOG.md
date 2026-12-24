@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 - 2026-12-24
 
 - Fix: text you typed is kept when saving fails. Notes come back when you open them again and save once the server answers; tasks, new cards, client materials, follow-ups and the profile form stay open or give the text back.
 - Fix: a backup with an unknown locale is refused before anything changes. It used to replace the data and stop the app from loading. A backup is now restored whole or not at all.

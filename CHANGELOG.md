@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 - 2026-12-24
 
 - Fix: a deal goes to the client you picked when two share a name. If you only type a shared name, the form asks which one.
 - Fix: in the API and MCP, a name no longer matches a client with a different email, and a name several clients share is refused with their ids.

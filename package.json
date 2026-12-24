@@ -1,6 +1,6 @@
 {
   "name": "freelancer-crm",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Minimal, keyboard-driven, local-first CRM for solo software engineers and freelancers",
   "license": "AGPL-3.0-only",
   "repository": {

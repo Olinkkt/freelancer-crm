@@ -1,9 +1,11 @@
+import type { Transaction } from 'kysely'
 import { db } from '../client'
 import { ensureDbInitialized } from '../init'
+import type { Database } from '../schema'
 import { snapshotDatabase } from '../sqlite-snapshot'
 import { Deal, Contact, FollowUpItem, WorkspaceSettings } from '@/lib/crm-types'
 import { resolveDealClient } from './shared'
-import { claimWorkspace, getWorkspaceSettings, updateWorkspaceSettings } from './settings'
+import { changeSettings, getWorkspaceSettings, insertSettings } from './settings'
 import { normalizeDueDate } from '@/lib/due-date'
 import { OPERATOR_CONFIG } from '@/lib/config'
 
@@ -35,6 +37,7 @@ export async function restoreWorkspaceData(snapshot: {
   const previousCopy = await snapshotDatabase('before-restore')
 
   const now = new Date().toISOString()
+  const isClaimed = Boolean(await getWorkspaceSettings())
 
   const result = await db.transaction().execute(async (trx) => {
     // 1. Wipe existing tables cleanly inside transaction
@@ -117,6 +120,9 @@ export async function restoreWorkspaceData(snapshot: {
       }
     }
 
+    // 5. Settings. In the same transaction, so a backup is restored whole or not at all
+    if (snapshot.settings) await restoreSettings(trx, snapshot.settings, isClaimed)
+
     return {
       dealsCount: snapshot.deals?.length || 0,
       contactsCount: snapshot.contacts?.length || 0,
@@ -124,23 +130,22 @@ export async function restoreWorkspaceData(snapshot: {
     }
   })
 
-  // Settings go through the global `db`, so they must run after the transaction
-  // commits. Inside it they wait for the write lock the transaction holds and
-  // deadlock the only connection.
-  if (snapshot.settings) await restoreSettings(snapshot.settings)
-
   return { ...result, previousCopy }
 }
 
 /** Restoring onto a new install also claims it, but only under a name the backup really has */
-async function restoreSettings(settings: Partial<WorkspaceSettings>): Promise<void> {
-  if (await getWorkspaceSettings()) {
-    await updateWorkspaceSettings(settings)
+async function restoreSettings(
+  trx: Transaction<Database>,
+  { timeZone: _browserSetsIt, ...settings }: Partial<WorkspaceSettings>,
+  isClaimed: boolean
+): Promise<void> {
+  if (isClaimed) {
+    await changeSettings(trx, settings)
     return
   }
   const { operatorName, operatorEmail } = settings
   if (!operatorName || !operatorEmail) return
-  await claimWorkspace({
+  await insertSettings(trx, {
     operatorName,
     operatorEmail,
     operatorRole: settings.operatorRole,

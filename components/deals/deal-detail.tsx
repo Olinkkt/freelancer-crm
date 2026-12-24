@@ -30,7 +30,8 @@ interface DealDetailProps {
   onEdit: (deal: Deal) => void
   onOpenNotes: (deal: Deal) => void
   onMoveStage: (dealId: string, stage: DealStage) => void
-  onTaskChange: (dealId: string, change: TaskChange) => void
+  /** Resolves to whether it was saved */
+  onTaskChange: (dealId: string, change: TaskChange) => Promise<boolean>
   /** Resolves to what went wrong, or null once saved */
   onInvoiceChange: (dealId: string, change: InvoiceChange) => Promise<string | null>
   onError: (message: string) => void

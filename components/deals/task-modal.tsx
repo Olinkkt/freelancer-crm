@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Markdown } from '@/components/notes/markdown'
 import { Modal } from '@/components/ui/modal'
 import { BOARD_COLUMNS, BoardColumnId, DeliverableItem, cardColumn } from '@/lib/crm-types'
@@ -14,7 +14,8 @@ type TaskFields = { title?: string; description?: string }
 interface TaskModalProps {
   card: DeliverableItem
   onClose: () => void
-  onEdit: (fields: TaskFields) => void
+  /** Resolves to whether it was saved */
+  onEdit: (fields: TaskFields) => Promise<boolean>
   onMove: (column: BoardColumnId) => void
 }
 
@@ -29,25 +30,34 @@ export function TaskModal({ card, onClose, onEdit, onMove }: TaskModalProps) {
 
   const startEditing = () => setDraft({ from: description, text: description })
 
-  const save = () => {
+  /** Keeps what was typed unless the server has it. Resolves to whether nothing is left to save. */
+  const save = async (): Promise<boolean> => {
     const edited: TaskFields = {}
     const newTitle = editedText(title)
     const newDescription = editedText(draft)
     if (newTitle) edited.title = newTitle
     if (newDescription !== undefined) edited.description = newDescription
-    if (Object.keys(edited).length > 0) onEdit(edited)
-    setTitle(null)
-    setDraft(null)
+    if (Object.keys(edited).length > 0 && !(await onEdit(edited))) return false
+    // Leave anything typed during the save
+    setTitle((now) => (now === title ? null : now))
+    setDraft((now) => (now === draft ? null : now))
+    return true
+  }
+
+  const closing = useRef(false)
+  const close = async () => {
+    if (closing.current) return
+    closing.current = true
+    const saved = await save()
+    closing.current = false
+    if (saved || window.confirm('Your changes could not be saved. Close and lose them?')) onClose()
   }
 
   return (
     <Modal
       title="Edit task"
       size="2xl"
-      onClose={() => {
-        save()
-        onClose()
-      }}
+      onClose={close}
     >
       <div className="task-modal-body">
         <input

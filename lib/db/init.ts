@@ -3,7 +3,7 @@ import { normalizeDueDate } from '@/lib/due-date'
 import { db, isPostgres } from './client'
 import { snapshotDatabase } from './sqlite-snapshot'
 
-const SCHEMA_VERSION = 19
+const SCHEMA_VERSION = 20
 
 const globalForInit = globalThis as unknown as {
   dbInitPromise?: Promise<void>
@@ -242,6 +242,9 @@ export async function ensureDbInitialized(force = false): Promise<void> {
     // and an Idempotency-Key remembers which request it was used for
     if (isPostgres) await sql`ALTER TABLE deals ALTER COLUMN raw_amount TYPE DOUBLE PRECISION;`.execute(db)
     await addColumnIfMissing('api_audit_log', 'request_hash', 'TEXT')
+
+    // v20: "today" for agents follows the operator's time zone, not the server's
+    await addColumnIfMissing('workspace_settings', 'time_zone', 'TEXT')
 
     // Helpful query indexes for fast lookups
     try {

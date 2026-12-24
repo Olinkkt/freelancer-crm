@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Fix: text you typed is kept when saving fails. Notes come back when you open them again and save once the server answers; tasks, new cards, client materials, follow-ups and the profile form stay open or give the text back.
+- Fix: a backup with an unknown locale is refused before anything changes. It used to replace the data and stop the app from loading. A backup is now restored whole or not at all.
+- Fix: "today" and "tomorrow" in the API and MCP follow your time zone, taken from your browser, not the server's.
+- Fix: `updatedSince` compares real times, so offsets like `+05:00` work, and refuses text that is not a date. It could silently skip changed deals.
+- Fix: branding variables (`NEXT_PUBLIC_*`) work with Docker Compose.
+- Docs: `OAUTH_REDIRECT_URIS` replaces the default list. The README said it adds to it.
+
 ## 0.2.1 - 2026-12-23
 
 - Security: the CRM warns you when other devices can open it and no passcode is set. Hide the warning if a VPN or proxy already protects it.

@@ -31,7 +31,8 @@ curl -H "Authorization: Bearer $TOKEN" $CRM/today
 | Path params | in the URL: `/deals/{id}/tasks/{taskId}` |
 | Filters (GET) | query string; arrays comma-separated: `?stage=Lead,Qualified` |
 | Writes | JSON body (`POST`, `PATCH`) |
-| Dates | ISO `YYYY-MM-DD`; `today`, `tomorrow`, `in 3 days`, `friday` also work |
+| Dates | ISO `YYYY-MM-DD`; `today`, `tomorrow`, `in 3 days`, `friday` also work, in the time zone of the browser you last opened the CRM in |
+| Changes since | `GET /deals?updatedSince=2026-11-20T09:30:00Z`. UTC unless it has an offset; write `+` as `%2B` in a URL |
 | Money | `rawAmount` as a number in the workspace currency; `value` is formatted for you |
 | Pagination | `?limit=50&cursor=…`; pass `nextCursor` back until it is `null` |
 | Preview | `?dry_run=true` or `"dryRun": true`: validates and returns the would-be result, saves nothing |
@@ -55,7 +56,7 @@ Codes: `unauthorized` 401, `insufficient_scope` 403, `not_found` 404, `validatio
 
 ## Audit log
 
-Every write made through `/api/v1` or MCP is stored in the `api_audit_log` table: token, operation, before and after, dry run flag. There is no UI for it yet. Read it with `sqlite3 data/crm.db "select at, operation, entity_id from api_audit_log order by at desc limit 20"`.
+Every write made through `/api/v1` or MCP (not `POST /api/backup`) is stored in the `api_audit_log` table: token, operation, before and after, dry run flag. There is no UI for it yet. Read it with `sqlite3 data/crm.db "select at, operation, entity_id from api_audit_log order by at desc limit 20"`.
 
 ## Recipes
 

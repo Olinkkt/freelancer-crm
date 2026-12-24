@@ -1,9 +1,9 @@
 import crypto from 'crypto'
-import type { Selectable } from 'kysely'
+import type { Selectable, Transaction } from 'kysely'
 import { db } from '../client'
 import { ensureDbInitialized } from '../init'
 import type { Database } from '../schema'
-import { formatMoney } from '@/lib/config'
+import { formatMoney, usableLocale } from '@/lib/config'
 import { InvoiceMilestone, WorkspaceSettings } from '@/lib/crm-types'
 import { parseList } from './shared'
 
@@ -19,7 +19,8 @@ export function mapSettingsRow(row: Selectable<Database['workspace_settings']>):
     operatorRole: row.operator_role,
     currency: row.currency,
     currencySymbol: row.currency_symbol,
-    locale: row.locale,
+    locale: usableLocale(row.locale),
+    timeZone: row.time_zone ?? undefined,
     isClaimed: Boolean(row.is_claimed),
     updatedAt: row.updated_at,
   }
@@ -47,7 +48,7 @@ export async function getWorkspaceSettings(): Promise<StoredSettings | null> {
   }
 }
 
-export async function claimWorkspace(params: {
+interface ClaimParams {
   operatorName: string
   operatorEmail: string
   operatorRole?: string
@@ -55,12 +56,18 @@ export async function claimWorkspace(params: {
   currencySymbol: string
   locale: string
   passcodeHash?: string
-}): Promise<WorkspaceSettings> {
+}
+
+export async function claimWorkspace(params: ClaimParams): Promise<WorkspaceSettings> {
   const existing = await getWorkspaceSettings()
   if (existing?.isClaimed) {
     throw new Error('Workspace is already claimed and initialized.')
   }
+  return db.transaction().execute((trx) => insertSettings(trx, params))
+}
 
+/** claimWorkspace inside a transaction, for a workspace known to be unclaimed */
+export async function insertSettings(trx: Transaction<Database>, params: ClaimParams): Promise<WorkspaceSettings> {
   const now = new Date().toISOString()
   const row = {
     id: 'current',
@@ -75,26 +82,31 @@ export async function claimWorkspace(params: {
     created_at: now,
     updated_at: now,
   }
-  await db.transaction().execute(async (trx) => {
-    await trx.deleteFrom('workspace_settings').where('id', '=', 'current').execute()
-    await trx.insertInto('workspace_settings').values(row).execute()
-  })
-  return mapSettingsRow({ ...row, calendar_feed_token: null })
+  await trx.deleteFrom('workspace_settings').where('id', '=', 'current').execute()
+  await trx.insertInto('workspace_settings').values(row).execute()
+  return mapSettingsRow({ ...row, calendar_feed_token: null, time_zone: null })
 }
 
-export async function updateWorkspaceSettings(params: {
+interface SettingsChange {
   operatorName?: string
   operatorEmail?: string
   operatorRole?: string
   currency?: string
   currencySymbol?: string
   locale?: string
+  timeZone?: string
   passcodeHash?: string
-}): Promise<WorkspaceSettings> {
-  await ensureDbInitialized()
+}
 
+export async function updateWorkspaceSettings(params: SettingsChange): Promise<WorkspaceSettings> {
+  await ensureDbInitialized()
+  return db.transaction().execute((trx) => changeSettings(trx, params))
+}
+
+/** updateWorkspaceSettings inside a transaction */
+export async function changeSettings(trx: Transaction<Database>, params: SettingsChange): Promise<WorkspaceSettings> {
   // Kysely leaves out undefined values, so only the given fields change
-  const updated = await db
+  const updated = await trx
     .updateTable('workspace_settings')
     .set({
       operator_name: params.operatorName?.trim(),
@@ -103,6 +115,7 @@ export async function updateWorkspaceSettings(params: {
       currency: params.currency?.trim(),
       currency_symbol: params.currencySymbol?.trim(),
       locale: params.locale?.trim(),
+      time_zone: params.timeZone,
       passcode_hash: params.passcodeHash || undefined,
       updated_at: new Date().toISOString(),
     })
@@ -110,27 +123,25 @@ export async function updateWorkspaceSettings(params: {
     .returningAll()
     .executeTakeFirst()
   if (!updated) throw new Error(NOT_CLAIMED)
-  if (params.currency || params.currencySymbol || params.locale) await reformatAmounts(mapSettingsRow(updated))
+  if (params.currency || params.currencySymbol || params.locale) await reformatAmounts(trx, mapSettingsRow(updated))
   return mapSettingsRow(updated)
 }
 
 /** Deals and invoices store their amount as text too: write it again in the new currency and number format */
-async function reformatAmounts(settings: WorkspaceSettings): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    const rows = await trx.selectFrom('deals').select(['id', 'value', 'raw_amount', 'invoices']).execute()
-    for (const row of rows) {
-      const amount = Number(row.raw_amount) || 0
-      // Old rows may hold an amount only as text
-      const value = amount || !/[1-9]/.test(row.value) ? formatMoney(amount, settings) : row.value
-      const invoices = parseList<InvoiceMilestone>(row.invoices).map((i) => ({
-        ...i,
-        formattedAmount: formatMoney(i.amount, settings),
-      }))
-      const text = invoices.length ? JSON.stringify(invoices) : row.invoices
-      if (value === row.value && text === row.invoices) continue
-      await trx.updateTable('deals').set({ value, invoices: text }).where('id', '=', row.id).execute()
-    }
-  })
+async function reformatAmounts(trx: Transaction<Database>, settings: WorkspaceSettings): Promise<void> {
+  const rows = await trx.selectFrom('deals').select(['id', 'value', 'raw_amount', 'invoices']).execute()
+  for (const row of rows) {
+    const amount = Number(row.raw_amount) || 0
+    // Old rows may hold an amount only as text
+    const value = amount || !/[1-9]/.test(row.value) ? formatMoney(amount, settings) : row.value
+    const invoices = parseList<InvoiceMilestone>(row.invoices).map((i) => ({
+      ...i,
+      formattedAmount: formatMoney(i.amount, settings),
+    }))
+    const text = invoices.length ? JSON.stringify(invoices) : row.invoices
+    if (value === row.value && text === row.invoices) continue
+    await trx.updateTable('deals').set({ value, invoices: text }).where('id', '=', row.id).execute()
+  }
 }
 
 const NOT_CLAIMED = 'Finish setting up the workspace first.'

@@ -1,6 +1,7 @@
 import { Calendar, Edit3 } from 'lucide-react'
 import { CARD, SettingsRow, SettingsSection } from '@/components/settings/parts'
 import { getOperatorInitials } from '@/lib/config'
+import { browserTimeZone } from '@/lib/date-utils'
 import { WorkspaceSettings } from '@/lib/crm-types'
 
 interface ProfileSettingsProps {
@@ -49,6 +50,9 @@ export function ProfileSettings({
           </SettingsRow>
           <SettingsRow title="Locale" description="Date and number format">
             <span className="font-mono text-[13px] text-[#1c1d1f]">{settings.locale}</span>
+          </SettingsRow>
+          <SettingsRow title="Time zone" description="From your browser. Agents use it for “today” and “tomorrow”.">
+            <span className="font-mono text-[13px] text-[#1c1d1f]">{settings.timeZone ?? browserTimeZone()}</span>
           </SettingsRow>
         </div>
       </SettingsSection>

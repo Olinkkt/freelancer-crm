@@ -3,6 +3,15 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # Branding, taken from a .env file next to this one. After a change: docker compose up -d --build
+      args:
+        - NEXT_PUBLIC_APP_TITLE
+        - NEXT_PUBLIC_OPERATOR_NAME
+        - NEXT_PUBLIC_OPERATOR_EMAIL
+        - NEXT_PUBLIC_OPERATOR_ROLE
+        - NEXT_PUBLIC_DEFAULT_CURRENCY
+        - NEXT_PUBLIC_CURRENCY_SYMBOL
+        - NEXT_PUBLIC_LOCALE
     container_name: freelancer-crm
     restart: unless-stopped
     ports:

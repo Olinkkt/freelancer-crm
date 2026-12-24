@@ -14,6 +14,8 @@ export interface AuditRecord {
 export interface OperationContext {
   principal: Principal
   via: 'rest' | 'mcp'
+  /** Now in the operator's time zone, for "today" and "tomorrow" */
+  today: Date
   /** Validate and compute the result, but save nothing */
   dryRun: boolean
   /** Writes call this with what changed; the runner turns it into audit rows */

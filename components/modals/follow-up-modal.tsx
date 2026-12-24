@@ -1,15 +1,17 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Field, FormActions, INPUT } from '@/components/ui/form'
+import { Field, FormActions, FormError, INPUT } from '@/components/ui/form'
 import { Modal } from '@/components/ui/modal'
 import { FollowUpItem } from '@/lib/crm-types'
 import { followUpDue } from '@/lib/home/today'
+import { useFormSave } from '@/lib/use-form-save'
 
 interface FollowUpModalProps {
   followUp: FollowUpItem
   onClose: () => void
-  onUpdate: (updated: FollowUpItem) => void
+  /** Resolves to what went wrong, or null once saved */
+  onUpdate: (updated: FollowUpItem) => Promise<string | null>
 }
 
 export function FollowUpModal({ followUp, onClose, onUpdate }: FollowUpModalProps) {
@@ -18,22 +20,26 @@ export function FollowUpModal({ followUp, onClose, onUpdate }: FollowUpModalProp
   const [client, setClient] = useState(followUp.company)
   const [due, setDue] = useState(initialDue)
 
+  const { saving, error, submit, close } = useFormSave({ action, client, due }, onClose)
+
   const save = (e?: FormEvent) => {
     e?.preventDefault()
     if (!action.trim()) return
-    onUpdate({
-      ...followUp,
-      action: action.trim(),
-      company: client.trim() || 'Workspace',
-      // A picked date replaces the free-text day and time older follow-ups carry
-      ...(due !== initialDue && { day: 'Later', time: due }),
-    })
-    onClose()
+    submit(() =>
+      onUpdate({
+        ...followUp,
+        action: action.trim(),
+        company: client.trim() || 'Workspace',
+        // A picked date replaces the free-text day and time older follow-ups carry
+        ...(due !== initialDue && { day: 'Later', time: due }),
+      })
+    )
   }
 
   return (
-    <Modal title="Edit follow-up" onClose={onClose} onSubmit={save}>
+    <Modal title="Edit follow-up" onClose={close} onSubmit={save}>
       <form onSubmit={save} className="p-6 space-y-4 overflow-y-auto">
+        <FormError>{error}</FormError>
         <Field label="What to do *">
           <input
             data-autofocus
@@ -59,7 +65,7 @@ export function FollowUpModal({ followUp, onClose, onUpdate }: FollowUpModalProp
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className={INPUT} />
           </Field>
         </div>
-        <FormActions submitLabel="Save changes" disabled={!action.trim()} onCancel={onClose} />
+        <FormActions submitLabel="Save changes" disabled={!action.trim()} loading={saving} onCancel={close} />
       </form>
     </Modal>
   )

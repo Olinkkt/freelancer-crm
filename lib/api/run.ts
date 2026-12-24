@@ -1,5 +1,7 @@
 import crypto from 'crypto'
 import { findIdempotentResponse, writeAuditEntry } from '@/lib/db/api-tokens'
+import { getWorkspaceSettings } from '@/lib/db/repository'
+import { todayIn } from '@/lib/date-utils'
 import { principalTokenId, requireScope, type Principal } from './auth'
 import { operationInput, type AuditRecord, type Operation } from './registry'
 
@@ -59,6 +61,7 @@ async function execute(op: Operation, rawInput: unknown, opts: RunOptions, given
   const result = await op.handler(parsed, {
     principal: opts.principal,
     via: opts.via,
+    today: todayIn((await getWorkspaceSettings())?.timeZone),
     dryRun,
     record: (r) => records.push(r),
   })

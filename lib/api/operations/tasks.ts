@@ -32,7 +32,7 @@ export const addTask = defineOperation({
       status: taskStatusFor(input.column),
       column: input.column,
       section: input.section,
-      dueDate: parseDue(input.dueDate, 'dueDate'),
+      dueDate: parseDue(input.dueDate, ctx.today, 'dueDate'),
     }
     const deal = await mutateDeal(ctx, input.id, (d) => {
       if ((d.deliverables?.length ?? 0) >= MAX_TASKS) {
@@ -74,7 +74,7 @@ export const updateTask = defineOperation({
         task.column = input.column
         task.status = taskStatusFor(input.column)
       }
-      if (input.dueDate !== undefined) task.dueDate = parseDue(input.dueDate, 'dueDate')
+      if (input.dueDate !== undefined) task.dueDate = parseDue(input.dueDate, ctx.today, 'dueDate')
       if (input.clientSignOff !== undefined) task.clientSignOff = input.clientSignOff
       updated = task
       return d

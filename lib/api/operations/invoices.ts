@@ -40,7 +40,7 @@ export const addInvoice = defineOperation({
         label: input.label ?? input.type,
         amount,
         status: input.status,
-        dueDate: parseDue(input.dueDate, 'dueDate'),
+        dueDate: parseDue(input.dueDate, ctx.today, 'dueDate'),
         paymentLink: input.paymentLink,
       }
       invoice = newInvoice(generateId('inv'), fields, d, settings)
@@ -82,7 +82,7 @@ export const updateInvoice = defineOperation({
           ...(status !== undefined && { status }),
           ...(amount !== undefined && { amount }),
           ...(label !== undefined && { label }),
-          ...(input.dueDate !== undefined && { dueDate: parseDue(input.dueDate, 'dueDate') }),
+          ...(input.dueDate !== undefined && { dueDate: parseDue(input.dueDate, ctx.today, 'dueDate') }),
           ...(input.paymentLink !== undefined && { paymentLink: input.paymentLink ?? undefined }),
         },
         d,

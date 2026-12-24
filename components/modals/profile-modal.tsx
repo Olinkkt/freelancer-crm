@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/modal'
 import { errorMessage } from '@/lib/action-result'
 import { WorkspaceSettings } from '@/lib/crm-types'
 import { CURRENCIES, LOCALES } from '@/lib/currencies'
+import { useFormSave } from '@/lib/use-form-save'
 
 interface ProfileModalProps {
   settings: WorkspaceSettings
@@ -24,8 +25,10 @@ export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: Prof
   const [locale, setLocale] = useState(settings.locale)
   const [passcode, setPasscode] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { saving, error, setError, submit, close } = useFormSave(
+    { name, email, role, currency: currency.code, locale, passcode, confirmation },
+    onClose
+  )
 
   // A backup or the API can bring a currency or locale that isn't on the list: offer it too, don't replace it
   const currencies = CURRENCIES.some((c) => c.code === settings.currency)
@@ -33,36 +36,33 @@ export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: Prof
     : [{ code: settings.currency, symbol: settings.currencySymbol, label: settings.currency, locale: settings.locale }, ...CURRENCIES]
   const locales = LOCALES.some((l) => l.code === locale) ? LOCALES : [{ code: locale, label: locale }, ...LOCALES]
 
-  const save = async (e?: FormEvent) => {
+  const save = (e?: FormEvent) => {
     e?.preventDefault()
-    if (loading) return
     if (!name.trim() || !email.trim()) return setError('Name and email are required.')
     if (passcode.trim() !== confirmation.trim()) return setError('Passcodes do not match.')
 
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await updateWorkspaceSettingsAction({
-        operatorName: name,
-        operatorEmail: email,
-        operatorRole: role,
-        currency: currency.code,
-        currencySymbol: currency.symbol,
-        locale,
-        newPasscode: passcode.trim() || undefined,
-      })
-      if (!res.success || !res.settings) return setError(res.error || 'Failed to update settings')
-      onSaved(res.settings)
-      onClose()
-    } catch (err) {
-      setError(errorMessage(err, 'Failed to update settings'))
-    } finally {
-      setLoading(false)
-    }
+    submit(async () => {
+      try {
+        const res = await updateWorkspaceSettingsAction({
+          operatorName: name,
+          operatorEmail: email,
+          operatorRole: role,
+          currency: currency.code,
+          currencySymbol: currency.symbol,
+          locale,
+          newPasscode: passcode.trim() || undefined,
+        })
+        if (!res.success || !res.settings) return res.error || 'Failed to update settings'
+        onSaved(res.settings)
+        return null
+      } catch (err) {
+        return errorMessage(err, 'Failed to update settings')
+      }
+    })
   }
 
   return (
-    <Modal title="Profile & preferences" size="lg" onClose={onClose} onSubmit={save}>
+    <Modal title="Profile & preferences" size="lg" onClose={close} onSubmit={save}>
       <form onSubmit={save} className="p-6 space-y-4 overflow-y-auto">
         <FormError>{error}</FormError>
         <Field label="Full name *">
@@ -126,7 +126,7 @@ export function ProfileModal({ settings, focusPasscode, onClose, onSaved }: Prof
             />
           </Field>
         </div>
-        <FormActions submitLabel="Save changes" loading={loading} onCancel={onClose} />
+        <FormActions submitLabel="Save changes" loading={saving} onCancel={close} />
       </form>
     </Modal>
   )

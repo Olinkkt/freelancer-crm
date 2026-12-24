@@ -3,13 +3,25 @@
  * Configured via NEXT_PUBLIC_* environment variables or fallback values.
  */
 
+/** Whether numbers and dates can be formatted with it: "en_US" makes the browser throw */
+export function isLocale(value: string): boolean {
+  try {
+    return Intl.getCanonicalLocales(value).length > 0
+  } catch {
+    return false
+  }
+}
+
+/** One bad saved or configured locale must not keep the whole app from loading */
+export const usableLocale = (value?: string | null): string => (value && isLocale(value) ? value : 'en-US')
+
 export const OPERATOR_CONFIG = {
   name: process.env.NEXT_PUBLIC_OPERATOR_NAME || 'Alex Rivera',
   email: process.env.NEXT_PUBLIC_OPERATOR_EMAIL || 'alex@example.com',
   role: process.env.NEXT_PUBLIC_OPERATOR_ROLE || 'Full-Stack & Product Engineer',
   currency: process.env.NEXT_PUBLIC_DEFAULT_CURRENCY || 'USD',
   currencySymbol: process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$',
-  locale: process.env.NEXT_PUBLIC_LOCALE || 'en-US',
+  locale: usableLocale(process.env.NEXT_PUBLIC_LOCALE),
   appTitle: process.env.NEXT_PUBLIC_APP_TITLE || 'Freelancer CRM',
 }
 

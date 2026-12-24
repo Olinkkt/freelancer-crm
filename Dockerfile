@@ -23,6 +23,15 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
+# Branding is built into the app, so it has to be known here
+ARG NEXT_PUBLIC_APP_TITLE
+ARG NEXT_PUBLIC_OPERATOR_NAME
+ARG NEXT_PUBLIC_OPERATOR_EMAIL
+ARG NEXT_PUBLIC_OPERATOR_ROLE
+ARG NEXT_PUBLIC_DEFAULT_CURRENCY
+ARG NEXT_PUBLIC_CURRENCY_SYMBOL
+ARG NEXT_PUBLIC_LOCALE
+
 RUN pnpm run build
 
 # Stage 3: Production runner, copy only necessary standalone artifacts

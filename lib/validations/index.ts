@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { isLocale } from '@/lib/config'
 import { DEAL_STAGES } from '@/lib/crm-types'
+import { isTimeZone } from '@/lib/date-utils'
 
 const ContactBackupSchema = z.object({
   id: z.string().min(1),
@@ -119,7 +121,12 @@ const WorkspaceSettingsBackupSchema = z.object({
   operatorRole: z.string().optional(),
   currency: z.string().optional(),
   currencySymbol: z.string().optional(),
-  locale: z.string().optional(),
+  locale: z
+    .string()
+    .trim()
+    .refine((v) => !v || isLocale(v), 'Unknown locale')
+    .transform((v) => v || undefined)
+    .optional(),
   isClaimed: z.boolean().optional(),
   // No passcodeHash: a backup file must never change who can unlock the workspace
 }).optional()
@@ -239,13 +246,7 @@ export const FollowUpActionSchema = z.object({
 })
 
 const SettingsText = (max: number) => z.string().trim().max(max)
-const Locale = SettingsText(35).refine((v) => {
-  try {
-    return Intl.getCanonicalLocales(v).length > 0
-  } catch {
-    return false
-  }
-}, 'Unknown locale')
+const Locale = SettingsText(35).refine(isLocale, 'Unknown locale')
 
 export const ClaimWorkspaceSchema = z.object({
   operatorName: SettingsText(200).min(1, 'Name is required'),
@@ -260,7 +261,10 @@ export const ClaimWorkspaceSchema = z.object({
 
 export const UpdateSettingsSchema = ClaimWorkspaceSchema.omit({ passcode: true, setupToken: true })
   .partial()
-  .extend({ newPasscode: z.string().max(500).optional() })
+  .extend({
+    newPasscode: z.string().max(500).optional(),
+    timeZone: z.string().max(100).refine(isTimeZone, 'Unknown time zone').optional(),
+  })
 
 /** Checks a server action's input and reports the first problem in plain words */
 export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {

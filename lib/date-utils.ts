@@ -8,6 +8,31 @@ export function getDateString(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The browser's time zone, e.g. "Europe/Prague" */
+export function browserTimeZone(): string | undefined {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+}
+
+/**
+ * Today's date in a time zone, as noon of that date in local time, which is what the date
+ * helpers count from. Without a zone it follows the server's clock (`TZ`).
+ */
+export function todayIn(timeZone?: string, at: Date = new Date()): Date {
+  if (!timeZone || !isTimeZone(timeZone)) return at
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(at)
+  const [year, month, day] = ['year', 'month', 'day'].map((type) => Number(parts.find((p) => p.type === type)?.value))
+  return new Date(year, month - 1, day, 12)
+}
+
 /**
  * Formats a date into "DayOfWeek, Month Day, Year" (e.g. "Friday, September 25, 2026")
  */

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getAuthStatus, logoutOperator } from '@/app/actions/auth'
+import { getAuthStatus, logoutOperator, updateWorkspaceSettingsAction } from '@/app/actions/auth'
 import {
   changeInvoiceAction,
   changeTaskAction,
@@ -18,12 +18,14 @@ import {
   updateDealNotesAction,
   updateFollowUpAction,
 } from '@/app/actions/crm'
+import { browserTimeZone } from '@/lib/date-utils'
 import { errorMessage, unwrap, type ActionResult } from '@/lib/action-result'
 import { OPERATOR_CONFIG } from '@/lib/config'
 import { Contact, Deal, DealStage, FollowUpItem, WorkspaceSettings, withStage } from '@/lib/crm-types'
 import { fixture, readDataMode } from '@/lib/home/worst-case'
 import { applyInvoiceChange, type InvoiceChange } from '@/lib/invoices'
 import { applyTaskChange, type TaskChange } from '@/lib/tasks'
+import { forgetNotes } from '@/lib/use-notes-autosave'
 import type { AddToast } from '@/lib/use-toasts'
 
 /** Coming back to the tab reloads the data, but not more often than this */
@@ -122,6 +124,12 @@ export function useWorkspace(addToast: AddToast) {
       // Locked: only the name on the passcode screen is known
       else if (auth.operatorName) setSettings({ ...DEFAULT_SETTINGS, operatorName: auth.operatorName })
       if (!auth.isSetupComplete || !auth.authenticated) return
+
+      // Agents ask the server what is due today, and its clock is often on UTC: tell it where the operator is
+      const timeZone = browserTimeZone()
+      if (timeZone && auth.settings && auth.settings.timeZone !== timeZone) {
+        await updateWorkspaceSettingsAction({ timeZone }).catch(() => {})
+      }
 
       await fetchData()
 
@@ -228,6 +236,7 @@ export function useWorkspace(addToast: AddToast) {
     setDeals(drop(id))
     try {
       await save(() => deleteDealAction(id))
+      forgetNotes(id)
       addToast('Deal deleted')
     } catch (err) {
       if (removed) setDeals(reinsert(removed, index))
@@ -244,15 +253,18 @@ export function useWorkspace(addToast: AddToast) {
     }
   }
 
-  const changeTask = async (dealId: string, change: TaskChange) => {
+  /** Resolves to whether it was saved, so what was typed is thrown away only then */
+  const changeTask = async (dealId: string, change: TaskChange): Promise<boolean> => {
     try {
       await changeDeal(
         dealId,
         (deal) => ({ ...deal, deliverables: applyTaskChange(deal.deliverables ?? [], change) }),
         () => changeTaskAction(dealId, change)
       )
+      return true
     } catch (err) {
       failed(err, 'Failed to save the task')
+      return false
     }
   }
 
@@ -279,7 +291,7 @@ export function useWorkspace(addToast: AddToast) {
       const saved = await changeDeal(dealId, (deal) => ({ ...deal, notes }), () => updateDealNotesAction(dealId, notes, base))
       return saved.notes ?? ''
     } catch (err) {
-      failed(err, 'Failed to save notes')
+      addToast(`Notes not saved. Your text is kept until you reload this page. ${errorMessage(err, '')}`.trim(), undefined, 'warning')
       return null
     }
   }
@@ -329,15 +341,15 @@ export function useWorkspace(addToast: AddToast) {
     }
   }
 
-  const updateFollowUp = async (edited: FollowUpItem) => {
-    const previous = followUps.find((f) => f.id === edited.id)
-    setFollowUps(put(edited))
+  /** See addDeal for the result */
+  const updateFollowUp = async (edited: FollowUpItem): Promise<string | null> => {
     try {
-      setFollowUps(put(await save(() => updateFollowUpAction(edited))))
+      const saved = await save(() => updateFollowUpAction(edited))
+      setFollowUps(put(saved))
       addToast('Follow-up updated')
+      return null
     } catch (err) {
-      if (previous) setFollowUps(undo(edited, previous))
-      failed(err, 'Failed to update follow-up')
+      return errorMessage(err, 'Failed to update follow-up')
     }
   }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { AlignLeft, Check, Plus, X } from 'lucide-react'
 import { TaskModal } from '@/components/deals/task-modal'
 import { BOARD_COLUMNS, BoardColumnId, DeliverableItem, cardColumn } from '@/lib/crm-types'
@@ -9,7 +10,8 @@ import { taskStatusFor, type TaskChange } from '@/lib/tasks'
 
 interface DealBoardProps {
   items: DeliverableItem[]
-  onChange: (change: TaskChange) => void
+  /** Resolves to whether it was saved */
+  onChange: (change: TaskChange) => Promise<boolean>
 }
 
 /** Trello-style task board for one deal: To do → Waiting → Blocked → Done. Drag cards between columns, or pick the column in the card. */
@@ -24,11 +26,25 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
   const moveCard = (id: string, column: BoardColumnId, beforeId?: string) =>
     onChange({ type: 'move', id, column, beforeId })
 
-  const addCard = (column: BoardColumnId) => {
+  const focusComposer = (column: BoardColumnId) =>
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(`[data-composer="${column}"] textarea`)?.focus())
+
+  const addCard = async (column: BoardColumnId) => {
     const title = draft.trim()
     setDraft('')
     setAddingIn(null)
-    if (title) onChange({ type: 'add', task: { id: generateId('task'), title, column, status: taskStatusFor(column) } })
+    if (!title) return
+    const task = { id: generateId('task'), title, column, status: taskStatusFor(column) }
+    if (await onChange({ type: 'add', task })) return
+    // Give the text back, in front of anything typed meanwhile
+    // At once, because a closed composer can't take the focus
+    flushSync(() => {
+      setDraft((typed) => (typed.trim() ? `${title}\n${typed}` : title))
+      setAddingIn((open) => open ?? column)
+    })
+    // Unless something else is in use by now
+    const focused = document.activeElement
+    if (!focused || focused === document.body || focused.closest('[data-composer]')) focusComposer(column)
   }
 
   return (
@@ -179,9 +195,7 @@ export function DealBoard({ items, onChange }: DealBoardProps) {
                 onClick={() => {
                   setDraft('')
                   setAddingIn(col.id)
-                  requestAnimationFrame(() =>
-                    document.querySelector<HTMLTextAreaElement>(`[data-composer="${col.id}"] textarea`)?.focus()
-                  )
+                  focusComposer(col.id)
                 }}
               >
                 <Plus size={14} /> Add card

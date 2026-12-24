@@ -2,7 +2,7 @@ import { z } from 'zod'
 import * as repo from '@/lib/db/repository'
 import { nextDealStage, withStage, type Deal } from '@/lib/crm-types'
 import { formatMoney } from '@/lib/config'
-import { normalizeDueDate } from '@/lib/due-date'
+import { getDateString } from '@/lib/date-utils'
 import { ApiError } from '../errors'
 import { defineOperation } from '../registry'
 import { ColorSchema, DealSchema, DeletedSchema, DueDateInput, StageSchema } from '../schemas'
@@ -67,15 +67,15 @@ export const createDeal = defineOperation({
       value: formatMoney(rawAmount, settings),
       rawAmount,
       next: input.next ?? '',
-      nextDueDate: parseDue(input.nextDueDate),
+      nextDueDate: parseDue(input.nextDueDate, ctx.today),
       waiting: input.waiting,
       color: input.color ?? 'blue',
       contactId: input.contactId,
       contactName: input.contactName ?? '',
       contactEmail: input.contactEmail,
       notes: input.notes,
-      startDate: parseDue(input.startDate, 'startDate'),
-      endDate: parseDue(input.endDate, 'endDate'),
+      startDate: parseDue(input.startDate, ctx.today, 'startDate'),
+      endDate: parseDue(input.endDate, ctx.today, 'endDate'),
       deliverables: [],
       invoices: [],
     }
@@ -126,11 +126,11 @@ export const updateDeal = defineOperation({
           d.value = formatMoney(input.rawAmount, settings)
         }
         if (input.next !== undefined) d.next = input.next
-        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate)
+        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate, ctx.today)
         if (input.waiting !== undefined) d.waiting = input.waiting
         if (input.notes !== undefined) d.notes = input.notes ?? undefined
-        if (input.startDate !== undefined) d.startDate = parseDue(input.startDate, 'startDate')
-        if (input.endDate !== undefined) d.endDate = parseDue(input.endDate, 'endDate')
+        if (input.startDate !== undefined) d.startDate = parseDue(input.startDate, ctx.today, 'startDate')
+        if (input.endDate !== undefined) d.endDate = parseDue(input.endDate, ctx.today, 'endDate')
         if (input.color !== undefined) d.color = input.color
         if (input.contactId) {
           d.contactId = input.contactId
@@ -193,7 +193,7 @@ export const advanceDealStage = defineOperation({
           d.next = input.next
           d.waiting = false
         }
-        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate)
+        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate, ctx.today)
         return d
       },
       { checkNextAction: input.next !== undefined || input.nextDueDate !== undefined }
@@ -222,7 +222,7 @@ export const setNextAction = defineOperation({
       input.id,
       (d) => {
         d.next = input.next
-        d.nextDueDate = parseDue(input.nextDueDate)
+        d.nextDueDate = parseDue(input.nextDueDate, ctx.today)
         d.waiting = false
         return d
       },
@@ -254,7 +254,7 @@ export const setWaiting = defineOperation({
       (d) => {
         d.waiting = input.waiting
         if (input.next !== undefined) d.next = input.next
-        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate)
+        if (input.nextDueDate !== undefined) d.nextDueDate = parseDue(input.nextDueDate, ctx.today)
         return d
       },
       { checkNextAction: true }
@@ -281,7 +281,7 @@ export const addNote = defineOperation({
       if (input.mode === 'replace') {
         d.notes = input.text
       } else {
-        const stamp = `**${normalizeDueDate('today')}**`
+        const stamp = `**${getDateString(ctx.today)}**`
         d.notes = [d.notes?.trimEnd(), `${stamp} ${input.text}`].filter(Boolean).join('\n\n')
       }
       return d

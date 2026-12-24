@@ -9,7 +9,7 @@ import {
   isPmStage,
 } from '@/lib/crm-types'
 import { OPERATOR_CONFIG } from '@/lib/config'
-import { normalizeDueDate } from '@/lib/due-date'
+import { getDateString } from '@/lib/date-utils'
 import { fuzzyScoreFields } from '@/lib/fuzzy'
 import { buildToday, buildUpcoming } from '@/lib/home/today'
 import { buildProjects } from '@/lib/home/projects'
@@ -26,7 +26,7 @@ import {
   WorkspaceSchema,
   page,
 } from '../schemas'
-import { loadDeal, paginate, Limit, Cursor, DealIdOrName, todayEntry } from './helpers'
+import { loadDeal, paginate, timestampMs, Limit, Cursor, DealIdOrName, todayEntry } from './helpers'
 
 export const getWorkspace = defineOperation({
   name: 'get_workspace',
@@ -73,16 +73,15 @@ export const getToday = defineOperation({
   http: { method: 'GET', path: '/today' },
   input: z.object({}),
   output: TodaySchema,
-  async handler() {
+  async handler(_input, { today: now }) {
     const { deals, followUps } = await repo.getWorkspaceData()
-    const now = new Date()
     const groups = buildToday(deals, followUps, now)
     const upcoming = buildUpcoming(deals, now).slice(0, 10)
     return {
-      date: normalizeDueDate('today', now)!,
-      due: groups.due.map(todayEntry),
-      waiting: groups.waiting.map(todayEntry),
-      needsYou: groups.needsYou.map(todayEntry),
+      date: getDateString(now),
+      due: groups.due.map((item) => todayEntry(item, now)),
+      waiting: groups.waiting.map((item) => todayEntry(item, now)),
+      needsYou: groups.needsYou.map((item) => todayEntry(item, now)),
       upcoming: upcoming.map((d) => ({
         kind: 'deal' as const,
         id: d.id,
@@ -106,10 +105,10 @@ export const getProjectsOverview = defineOperation({
   http: { method: 'GET', path: '/projects' },
   input: z.object({}),
   output: ProjectsSchema,
-  async handler() {
+  async handler(_input, { today }) {
     const { deals } = await repo.getWorkspaceData()
     return {
-      projects: buildProjects(deals).map((r) => ({
+      projects: buildProjects(deals, today).map((r) => ({
         dealId: r.deal.id,
         title: r.deal.title,
         client: r.deal.contactName,
@@ -179,7 +178,11 @@ export const listDeals = defineOperation({
     side: z.enum(['crm', 'pm']).optional().describe('crm = Lead/Qualified/Proposal, pm = Closed and after'),
     waiting: z.boolean().optional(),
     contactId: z.string().optional().describe('Only deals of this client'),
-    updatedSince: z.string().optional().describe('ISO timestamp; only deals changed after it'),
+    updatedSince: z
+      .string()
+      .refine((v) => !Number.isNaN(timestampMs(v)), 'Use an ISO timestamp like 2026-11-20T09:30:00Z (in a URL, write + as %2B)')
+      .optional()
+      .describe('ISO timestamp (UTC unless it has an offset); only deals changed after it'),
     limit: Limit(50, 200),
     cursor: Cursor,
   }),
@@ -191,8 +194,9 @@ export const listDeals = defineOperation({
     if (input.waiting !== undefined) deals = deals.filter((d) => !!d.waiting === input.waiting)
     if (input.contactId) deals = deals.filter((d) => d.contactId === input.contactId)
     if (input.updatedSince) {
-      const since = input.updatedSince
-      deals = deals.filter((d) => (d.updatedAt ?? d.createdAt ?? '') > since)
+      const since = timestampMs(input.updatedSince)
+      // A deal without a readable time is sent rather than silently missed
+      deals = deals.filter((d) => !(timestampMs(d.updatedAt ?? d.createdAt ?? '') <= since))
     }
     return paginate(deals, input.limit, input.cursor)
   },

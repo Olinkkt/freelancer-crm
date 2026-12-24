@@ -8,7 +8,8 @@ import type { TaskChange } from '@/lib/tasks'
 
 interface ClientMaterialsProps {
   items: DeliverableItem[]
-  onChange: (change: TaskChange) => void
+  /** Resolves to whether it was saved */
+  onChange: (change: TaskChange) => Promise<boolean>
 }
 
 /** What the client owes you: logo, texts, access. Not project tasks, so not on the board. */
@@ -52,15 +53,17 @@ export function ClientMaterials({ items, onChange }: ClientMaterialsProps) {
         })}
       </ul>
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
           const title = draft.trim()
           if (!title) return
-          onChange({
+          setDraft('')
+          const saved = await onChange({
             type: 'add',
             task: { id: generateId('task'), title, section: 'podklady', column: 'todo', status: 'Pending' },
           })
-          setDraft('')
+          // Give the text back, in front of anything typed meanwhile
+          if (!saved) setDraft((typed) => (typed.trim() ? `${title}, ${typed}` : title))
         }}
       >
         <input

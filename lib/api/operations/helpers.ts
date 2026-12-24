@@ -13,9 +13,9 @@ export async function moneySettings() {
   return (await repo.getWorkspaceSettings()) ?? OPERATOR_CONFIG
 }
 
-export function parseDue(input: string | undefined | null, field = 'nextDueDate'): string | undefined {
+export function parseDue(input: string | undefined | null, today: Date, field = 'nextDueDate'): string | undefined {
   if (input === undefined || input === null || input === '') return undefined
-  const iso = normalizeDueDate(input)
+  const iso = normalizeDueDate(input, today)
   if (!iso) {
     throw new ApiError('validation_failed', `Could not understand the date "${input}"`, {
       field,
@@ -116,13 +116,21 @@ export function paginate<T>(items: T[], limit: number, cursor?: string) {
   return { items: slice, nextCursor: offset + limit < items.length ? encodeCursor(offset + limit) : null }
 }
 
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/i
+
+/** Milliseconds of an ISO date or timestamp (UTC unless it names a zone); NaN for anything else */
+export function timestampMs(value: string): number {
+  if (!ISO_TIME.test(value)) return NaN
+  return Date.parse(/T[\d:.]+$/i.test(value) ? `${value}Z` : value)
+}
+
 export const Limit = (def: number, max: number) => z.number().int().min(1).max(max).optional().default(def).describe(`Page size (default ${def}, max ${max})`)
 export const Cursor = z.string().optional().describe('Opaque cursor from the previous page')
 
 export const DealId = z.string().min(1).describe('Deal id (from search, list_deals or get_today)')
 export const DealIdOrName = z.string().min(1).describe('Deal id; title or slug also works')
 
-export function todayEntry(item: TodayItem) {
+export function todayEntry(item: TodayItem, today: Date) {
   if (item.kind === 'deal') {
     return {
       kind: 'deal' as const,
@@ -140,6 +148,6 @@ export function todayEntry(item: TodayItem) {
     title: item.title,
     detail: item.detail,
     tone: item.tone,
-    dueDate: normalizeDueDate(item.followUp.time) ?? undefined,
+    dueDate: normalizeDueDate(item.followUp.time, today) ?? undefined,
   }
 }

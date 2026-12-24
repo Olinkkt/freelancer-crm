@@ -96,12 +96,12 @@ claude mcp add --transport http freelancer-crm http://localhost:3000/api/mcp \
 ```
 
 - Claude on the web, desktop and mobile connects with OAuth 2.1, no token needed. It requires a public HTTPS URL and `PUBLIC_URL`. Steps: [docs/mcp.md](./docs/mcp.md).
-- Tokens are scoped, writes support dry run and idempotent retries, and every agent write is audit-logged.
+- Tokens are scoped, writes support dry run and idempotent retries, and every write through the API or MCP is audit-logged, except restoring a backup.
 - REST API: [docs/api.md](./docs/api.md). Interactive reference at `/api/docs`, OpenAPI at `/api/v1/openapi.json`.
 
 ## Configuration
 
-Set variables in `.env.local` (see [`.env.example`](./.env.example)) or in `docker-compose.yml`.
+Set variables in `.env.local` (see [`.env.example`](./.env.example)) or, with Docker, under `environment` in `docker-compose.yml`.
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
@@ -109,13 +109,19 @@ Set variables in `.env.local` (see [`.env.example`](./.env.example)) or in `dock
 | `AUTH_SECRET` | none | Locks the app behind a login. A passcode set in the wizard does the same |
 | `PUBLIC_URL` | from request headers | Public origin, no trailing slash. Needed for claude.ai and for correct calendar and API links |
 | `MCP_STATIC_TOKEN` | none | Optional fixed bearer token for `/api/mcp` (32+ characters) |
-| `OAUTH_REDIRECT_URIS` | Claude callbacks | Extra allowed OAuth redirect URIs, comma-separated |
+| `OAUTH_REDIRECT_URIS` | Claude callbacks | Allowed OAuth redirect URIs, comma-separated. Replaces the default, so to keep claude.ai working also list `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback` |
 | `OAUTH_ALLOW_LOOPBACK` | `false` | Allow loopback OAuth redirects (Claude Code, MCP Inspector) |
 | `API_RATE_LIMIT_PER_MINUTE` | `120` | Rate limit for `/api/v1` |
 | `DATABASE_SSL` | `false` | PostgreSQL over SSL: `verify` checks the server's certificate, `true` accepts any |
+| `TZ` | server's | Time zone for agents' “today” until the CRM is first opened in a browser, which then sets it |
 | `CRM_BIND` | `127.0.0.1` | Docker Compose only: the address to listen on. `0.0.0.0` opens it to your network |
 
-Branding variables (`NEXT_PUBLIC_APP_TITLE`, `NEXT_PUBLIC_OPERATOR_*`, `NEXT_PUBLIC_DEFAULT_CURRENCY`, `NEXT_PUBLIC_CURRENCY_SYMBOL`, `NEXT_PUBLIC_LOCALE`) are listed in `.env.example`.
+Branding variables (`NEXT_PUBLIC_APP_TITLE`, `NEXT_PUBLIC_OPERATOR_*`, `NEXT_PUBLIC_DEFAULT_CURRENCY`, `NEXT_PUBLIC_CURRENCY_SYMBOL`, `NEXT_PUBLIC_LOCALE`) are listed in `.env.example`. They are built into the app, so rebuild after changing them:
+
+- **Docker Compose:** put them in a `.env` file next to `docker-compose.yml`, then run `docker compose up -d --build`.
+- **Without Docker:** put them in `.env.local`, then run `pnpm build`.
+- **Coolify and other builders:** set them as build variables.
+- The prebuilt image (`ghcr.io/olinkkt/freelancer-crm`) always has the defaults.
 
 ## Deploy
 

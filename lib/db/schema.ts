@@ -56,6 +56,7 @@ interface WorkspaceSettingsTable {
   currency: string
   currency_symbol: string
   locale: string
+  time_zone?: string | null
   passcode_hash: string | null
   is_claimed: number // 0 or 1
   calendar_feed_token?: string | null

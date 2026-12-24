@@ -175,6 +175,8 @@ export interface WorkspaceSettings {
   currency: string
   currencySymbol: string
   locale: string
+  /** Of the browser the CRM was last opened in; agents' "today" follows it */
+  timeZone?: string
   isClaimed: boolean
   updatedAt?: string
 }

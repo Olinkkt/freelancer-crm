@@ -71,6 +71,7 @@ export function createNotesAutosave({ stored, save, onChange, delayMs = 600 }: N
       base = text
       change(text, state)
     },
+    current: () => ({ text: typed, state }),
     /** What the server may not have yet, or null */
     unsaved: () => (dirty || inFlight ? { notes: typed, base } : null),
     hasFailed: () => state === 'failed',
